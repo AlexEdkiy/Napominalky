@@ -1,0 +1,512 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Napominalky — передача процесса разработки</title><style>
+:root{--ink:#19364a;--muted:#5b6f7d;--line:#dce5ea;--teal:#157c71;--blue:#345ca8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#edf1f3;color:var(--ink);font-family:"DejaVu Sans",Arial,sans-serif;font-size:16px;line-height:1.65}
+.top{background:#173449;color:white;padding:22px 36px;display:flex;justify-content:space-between;align-items:center;gap:20px}.brand{font-weight:800;letter-spacing:.8px;font-size:21px}.stamp{font-size:13px;color:#c3d4df;text-align:right}
+.layout{max-width:1530px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;padding:28px;margin:auto}nav{position:sticky;top:20px;align-self:start;font-size:13px;line-height:1.45}nav strong{display:block;font-size:11px;letter-spacing:1.6px;color:var(--muted);padding:0 12px 10px}nav a{display:block;color:#4b6272;text-decoration:none;padding:9px 12px;border-left:2px solid #cfdae1}nav a:hover{color:var(--teal);background:#e1eae9;border-left-color:var(--teal)}main{background:white;min-width:0;padding:40px 44px 56px;border-radius:16px;box-shadow:0 8px 30px #1634480b}h1{font-size:36px;line-height:1.25;letter-spacing:-.7px;margin:0 0 24px;max-width:850px}h2{font-size:25px;line-height:1.3;margin:54px 0 20px;padding-top:20px;border-top:2px solid var(--line);scroll-margin-top:20px}p{margin:16px 0}main>p:first-of-type{font-size:19px;line-height:1.65;color:#334f60}a{color:#2766a3;text-underline-offset:3px}strong{font-weight:700}code{font-family:"DejaVu Sans Mono",monospace;font-size:.86em;background:#edf2f6;border-radius:4px;padding:2px 4px;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf2f6;border-left:4px solid var(--teal);padding:20px;border-radius:6px;font-size:14px;line-height:1.7}pre code{background:none;padding:0}table{width:100%;border-collapse:collapse;margin:24px 0;font-size:14px;line-height:1.55;table-layout:fixed}th{text-align:left;background:#edf3f6;color:#274d62;font-size:13px;font-weight:700;padding:13px 11px;border-bottom:2px solid #ccdce5}td{vertical-align:top;border-bottom:1px solid var(--line);padding:12px 11px;overflow-wrap:anywhere}tr:nth-child(even) td{background:#fafbfc}td:first-child{font-weight:500}figure{margin:30px 0;padding:20px 14px 10px;background:#fafcfd;border:1px solid #dde7ed;border-radius:14px;break-inside:avoid}figcaption{display:flex;gap:16px;align-items:center;font-size:16px;font-weight:700;padding:0 10px 8px}figcaption span{font-size:11px;letter-spacing:1.2px;background:#dfeeea;color:#286e60;padding:5px 9px;border-radius:5px;white-space:nowrap}svg{width:100%;height:auto;display:block}ol{padding-left:24px}li{padding:5px 0 5px 5px}.foot{color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:20px;margin-top:32px}.print{display:block;margin:22px 12px;padding:10px 13px;background:#173449;color:white;border:0;border-radius:7px;cursor:pointer;font:inherit}
+@media(max-width:1050px){.layout{display:block;padding:16px}nav{position:static;display:none}main{padding:26px}h1{font-size:30px}}@media(max-width:650px){body{font-size:15px}main{padding:18px}table{font-size:12px}th,td{padding:8px 5px}.stamp{display:none}h1{font-size:27px}h2{font-size:22px}figure{padding:10px 3px}figcaption{font-size:13px}}
+@page{size:A4;margin:16mm 13mm 17mm;@bottom-left{content:"Napominalky · Передача процесса разработки";font:8pt "DejaVu Sans",sans-serif;color:#607286}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "DejaVu Sans",sans-serif;color:#607286}}@media print{html{scroll-behavior:auto}body{background:white;font-size:9.8pt;line-height:1.5}.top{padding:0 0 5mm;background:white;color:#173449;border-bottom:1px solid #b9cbd6}.brand{font-size:14pt}.stamp{font-size:8pt;color:#526b7b}.layout{display:block;padding:0;max-width:none}nav{display:none}.foot{display:none}main{padding:6mm 0 0;border-radius:0;box-shadow:none}h1{font-size:25pt;max-width:none;margin:0 0 5mm}main>p:first-of-type{font-size:11pt}h2{font-size:16pt;margin:8mm 0 4mm;padding-top:4mm;break-after:avoid}p{margin:3mm 0;orphans:3;widows:3}table{font-size:8.1pt;line-height:1.45;margin:4mm 0;table-layout:fixed}th{font-size:8pt}td,th{padding:2.4mm 1.8mm}tr{break-inside:avoid}thead{display:table-header-group}figure{margin:5mm 0;padding:3mm 2mm 2mm;border-radius:3mm;break-inside:avoid}figcaption{font-size:9pt;gap:3mm;padding:0 2mm 2mm}figcaption span{font-size:7pt}pre{font-size:8pt;padding:3mm;break-inside:avoid}a{color:#2766a3;text-decoration:none}code{font-size:.85em}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><header class="top"><div class="brand">NAPOMINALKY</div><div class="stamp">Передача процесса разработки<br>19 октября 2026 · срез 96e0568 от 29 сентября 2026</div></header><div class="layout"><nav aria-label="Содержание"><strong>СОДЕРЖАНИЕ</strong><a href="#section-1">1 Продукт и границы системы</a><a href="#section-2">2 Роли и полномочия</a><a href="#section-3">3 Пайплайн разработки</a><a href="#section-4">4 Задача и её след в артефактах</a><a href="#section-5">5 Карта документации и артефактов</a><a href="#section-6">6 Приёмка и контроль качества</a><a href="#section-7">7 Сборка и выпуск версий</a><a href="#section-8">8 Пример полного цикла замечания</a><a href="#section-9">9 Незавершённые работы на передаваемом срезе</a><a href="#section-10">10 Что нужно согласовать при передаче</a><a href="#section-11">11 Порядок принятия проекта руководителем</a><button class="print" onclick="window.print()">Печать или PDF</button></nav><main><h1>Napominalky передача процесса разработки руководителю проекта</h1>
+<p>Napominalky — приложение для заметок, задач, списков покупок, напоминаний и календаря. Разработка организована через оркестратора и 11 специализированных AI-агентов. Управление строится вокруг зависимостей между слоями, проверяемых критериев приёмки и постоянного реестра <code>docs/TASKS.md</code>.</p>
+<p>Руководителю передаются три связанных контура: <strong>постановка и контроль задач</strong>, <strong>разработка и проверка изменений</strong>, <strong>сборка и выпуск версий</strong>. Регламент разработки подробно описан; автоматизация выпуска и единообразие инструкций требуют доведения. Статус <code>completed</code> в задаче сам по себе не подтверждает выпуск соответствующей версии пользователям.</p>
+<p><strong>Дата передачи:</strong> 19 октября 2026 года. <strong>Срез:</strong> каталог <code>/home/vselug/workspace/Napominalky/</code>, Git HEAD <code>96e05685f0609b5f345369369782cee7a14deb13</code> от 29 сентября 2026 года. Последнее обновление исходного реестра — 29 сентября. Сведения о проде ниже отражают конфигурации и записи этого среза; состояние работающих сервисов на 19 октября не проверялось. Соседние checkout и runtime-каталоги в обзор не входят.</p>
+<p>Для внешнего получателя предназначена HTML-версия рядом с этим файлом: схемы встроены и открываются без интернета. Ссылки на исходники требуют доступа к репозиторию. Markdown и отдельные схемы позволяют поддерживать описание дальше.</p>
+<h2 id="section-1">1 Продукт и границы системы</h2>
+<p>Мобильное приложение работает по принципу <strong>local-first</strong>: сохраняет изменения на устройстве, а при включённой синхронизации обменивается ими с сервером. Веб-приложение обращается к серверному API и включает личный кабинет и административный интерфейс. Изменение общей сущности обычно затрагивает сервер, мобильное хранилище, обмен и веб-интерфейс.</p>
+<figure id="diagram-1"><figcaption><span>СХЕМА 01</span>Продукт и границы системы</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 470" role="img" aria-label="Продукт и границы системы"><title>Продукт и границы системы</title><defs><marker id="arr-0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#778b9e"/></marker></defs><g font-family="DejaVu Sans,Arial,sans-serif"><polyline points="310,87.5 400,87.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)"/><polyline points="170.0,130 170.0,195" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)"/><polyline points="310,242.5 400,242.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)"/><polyline points="680,242.5 770,242.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)" marker-start="url(#arr-0)"/><polyline points="910.0,130 910.0,195" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)" marker-start="url(#arr-0)"/><polyline points="910.0,290 910,325 540,325 540.0,355" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)"/><polyline points="910.0,290 910.0,355" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-0)"/><rect x="30" y="45" width="280" height="85" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="170.0" y="83.5" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Мобильный клиент</text><text x="170.0" y="106.5" fill="#d8e5ec" font-size="15" text-anchor="middle">React Native · Expo</text><rect x="400" y="45" width="280" height="85" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="540.0" y="83.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Локальные уведомления</text><text x="540.0" y="106.5" fill="#526b7b" font-size="15" text-anchor="middle">Планирование на устройстве</text><rect x="770" y="45" width="280" height="85" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="910.0" y="83.5" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Веб-клиент</text><text x="910.0" y="106.5" fill="#d8e5ec" font-size="15" text-anchor="middle">Vue · личный кабинет · админка</text><rect x="30" y="195" width="280" height="95" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="170.0" y="228.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">SQLite и Drizzle</text><text x="170.0" y="251.0" fill="#526b7b" font-size="15" text-anchor="middle">Локальные данные</text><text x="170.0" y="272.0" fill="#526b7b" font-size="15" text-anchor="middle">и очередь outbox</text><rect x="400" y="195" width="280" height="95" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="540.0" y="228.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Синхронизация</text><text x="540.0" y="251.0" fill="#526b7b" font-size="15" text-anchor="middle">Отправка → получение</text><text x="540.0" y="272.0" fill="#526b7b" font-size="15" text-anchor="middle">LWW · ревизии · удаления</text><rect x="770" y="195" width="280" height="95" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="910.0" y="228.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Laravel API</text><text x="910.0" y="251.0" fill="#526b7b" font-size="15" text-anchor="middle">HTTP и авторизация</text><text x="910.0" y="272.0" fill="#526b7b" font-size="15" text-anchor="middle">DEV · домен / MBE · API</text><rect x="400" y="355" width="280" height="80" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="540.0" y="391.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">PostgreSQL</text><text x="540.0" y="414.0" fill="#526b7b" font-size="15" text-anchor="middle">Данные и серверные ревизии</text><rect x="770" y="355" width="280" height="80" rx="12" fill="#f1f4f8" stroke="#728198" stroke-width="1.4"/><text x="910.0" y="391.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Redis</text><text x="910.0" y="414.0" fill="#526b7b" font-size="15" text-anchor="middle">Инфраструктурный сервис</text></g></svg></figure><table>
+<thead>
+<tr>
+<th>Часть</th>
+<th>Подтверждённый стек и расположение</th>
+<th>Значение для управления</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend</td>
+<td><code>backend/</code>: Laravel 12, Sanctum; Dockerfile на PHP 8.5; PostgreSQL 17, Redis 7 в Compose</td>
+<td>Доменную логику и HTTP API ведут разные роли; миграции требуют отдельной проверки</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td><code>mobile/</code>: Expo 54, React Native 0.81.5, Expo Router 6, TypeScript; SQLite/Drizzle, Zustand, TanStack Query</td>
+<td>Нужна проверка офлайн-режима, локальной БД, обмена и установленной сборки</td>
+</tr>
+<tr>
+<td>Web</td>
+<td><code>web/</code>: Vue 3.5, Vite 6, Pinia, Vue Router, TypeScript</td>
+<td>Личный кабинет и админка выпускаются общей SPA-сборкой</td>
+</tr>
+<tr>
+<td>Инфраструктура</td>
+<td><code>backend/docker*</code>, <code>deploy/</code>, <code>mobile/eas.json</code>, <code>.easignore</code></td>
+<td>Веб, API и мобильный пакет имеют разные способы доставки</td>
+</tr>
+</tbody>
+</table>
+<p>Версии здесь взяты из конфигураций проекта, а не обозначают последние доступные версии технологий. Для воспроизводимой установки используются <code>composer.lock</code> и <code>package-lock.json</code>.</p>
+<p>Ключевые решения ARCH-1: публичные идентификаторы UUID; JSON в <code>snake_case</code>; эталон формы ответа — API Resources; синхронизация через outbox, серверный курсор ревизий и LWW — выбор версии по времени изменения; удаления передаются как tombstone — запись о факте удаления. Уведомления планируются локально. Админка реализуется на Vue без Orchid.</p>
+<p><strong>Следствие для приёмки:</strong> успешный серверный тест недостаточен для сквозной фичи. Нужно проверить сохранение без сети, последующую синхронизацию и отображение на другом клиенте. Ошибка отправки outbox сейчас прерывает цикл до получения серверных изменений; развитие устойчивости этого потока вынесено в DEV-24.</p>
+<p>Основания: <a href="../architecture/mvp-architecture.md">архитектура MVP</a>, <a href="../../mobile/package.json">манифест Mobile</a>, <a href="../../web/package.json">манифест Web</a>, <a href="../../backend/docker/php/Dockerfile">Dockerfile</a>, <a href="../../mobile/src/services/sync/syncEngine.ts">syncEngine</a>.</p>
+<h2 id="section-2">2 Роли и полномочия</h2>
+<p>Конфигурации агентов — Markdown-файлы в <code>.claude/agents/</code>: назначение, модель, доступные инструменты, стандарты, ограничения и результат работы. Это инструкции для запуска ролей в Claude Code. Их наличие не означает, что агенты постоянно работают или что пайплайн запускается автоматически.</p>
+<figure id="diagram-2"><figcaption><span>СХЕМА 02</span>Роли и полномочия</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 640" role="img" aria-label="Роли и полномочия"><title>Роли и полномочия</title><defs><marker id="arr-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#778b9e"/></marker></defs><g font-family="DejaVu Sans,Arial,sans-serif"><polyline points="540.0,210 540,242 150,242 150.0,275" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="540.0,210 540,242 410,242 410.0,275" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="540.0,210 540,242 670,242 670.0,275" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="540.0,210 540,242 930,242 930.0,275" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="340,172.5 10,172.5 10,385 175,385 175.0,405" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="540.0,210 540.0,405" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="740,172.5 1070,172.5 1070,385 905,385 905.0,405" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="905.0,490 905,517 540,517 540.0,540" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><polyline points="690,447.5 755,447.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)" stroke-dasharray="6 5"/><polyline points="325,447.5 390,447.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)" stroke-dasharray="6 5"/><polyline points="540.0,95 540.0,135" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-1)"/><rect x="340" y="20" width="400" height="75" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="540.0" y="53.5" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Заказчик и руководитель проекта</text><text x="540.0" y="76.5" fill="#d8e5ec" font-size="15" text-anchor="middle">Цель · приоритет · приёмка</text><rect x="340" y="135" width="400" height="75" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="540.0" y="168.5" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Orchestrator</text><text x="540.0" y="191.5" fill="#d8e5ec" font-size="15" text-anchor="middle">Задачи · зависимости · блокировки</text><rect x="25" y="275" width="250" height="80" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="150.0" y="311.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">ARCH</text><text x="150.0" y="334.0" fill="#526b7b" font-size="15" text-anchor="middle">Архитектура</text><rect x="285" y="275" width="250" height="80" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="410.0" y="311.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">DEV и MBE</text><text x="410.0" y="334.0" fill="#526b7b" font-size="15" text-anchor="middle">Домен и HTTP API</text><rect x="545" y="275" width="250" height="80" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="670.0" y="311.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">MOB и WEB</text><text x="670.0" y="334.0" fill="#526b7b" font-size="15" text-anchor="middle">Мобильный и веб-клиент</text><rect x="805" y="275" width="250" height="80" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="930.0" y="311.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">OPS</text><text x="930.0" y="334.0" fill="#526b7b" font-size="15" text-anchor="middle">Окружения и сборки</text><rect x="25" y="405" width="300" height="85" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="175.0" y="433.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">TEST и UITEST</text><text x="175.0" y="456.0" fill="#526b7b" font-size="15" text-anchor="middle">Поведение · регрессии</text><text x="175.0" y="477.0" fill="#526b7b" font-size="15" text-anchor="middle">Соответствие макету</text><rect x="390" y="405" width="300" height="85" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="540.0" y="433.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">REVIEW и SEC</text><text x="540.0" y="456.0" fill="#526b7b" font-size="15" text-anchor="middle">Независимые заключения</text><text x="540.0" y="477.0" fill="#526b7b" font-size="15" text-anchor="middle">Чтение без правки кода</text><rect x="755" y="405" width="300" height="85" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="905.0" y="433.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">DOC</text><text x="905.0" y="456.0" fill="#526b7b" font-size="15" text-anchor="middle">Сохраняет планы, отчёты</text><text x="905.0" y="477.0" fill="#526b7b" font-size="15" text-anchor="middle">и реестр задач</text><rect x="280" y="540" width="520" height="55" rx="12" fill="#f1f4f8" stroke="#728198" stroke-width="1.4"/><text x="540.0" y="574.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">TASKS · архитектура · отчёты</text><text x="540" y="625" font-size="14" fill="#607286" text-anchor="middle">Связи снизу показывают передачу результатов контроля и их фиксацию</text></g></svg></figure><table>
+<thead>
+<tr>
+<th>Агент и ID</th>
+<th>Вход</th>
+<th>Ответственность и результат</th>
+<th>Границы</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../.claude/agents/orchestrator.md">orchestrator</a>, без префикса</td>
+<td>Запрос пользователя, текущий реестр</td>
+<td>План работ, задачи, зависимости, делегирование, итоговый отчёт</td>
+<td>Не пишет код; в конфигурации нет Bash и Write/Edit</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/architect.md">architect</a>, ARCH</td>
+<td>Требования и существующий код</td>
+<td>Схема данных, API-контракты, план по слоям и декомпозиция</td>
+<td>Только чтение; план сохраняет DOC</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/backend-developer.md">backend-developer</a>, DEV</td>
+<td>Архитектурный план</td>
+<td>Модели, миграции, Actions/Services, DTO, Policies, доменный sync</td>
+<td>Основная зона — домен <code>backend/</code>; тесты до реализации по DTT</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/mobile-backend-developer.md">mobile-backend-developer</a>, MBE</td>
+<td>Готовый домен и контракт</td>
+<td>Контроллеры, Form Requests, API Resources, маршруты, HTTP-авторизация</td>
+<td>Не создаёт недостающую доменную логику в контроллере; сообщает о блокировке</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/mobile-developer.md">mobile-developer</a>, MOB</td>
+<td>API, архитектура, макет</td>
+<td>Экраны, локальные данные, sync, уведомления, мобильные тесты</td>
+<td><code>mobile/</code>; отклонение API от плана возвращает оркестратору</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/web-developer.md">web-developer</a>, WEB</td>
+<td>API, архитектура, макет</td>
+<td>Личный кабинет, админка, API-клиенты, компоненты, тесты</td>
+<td><code>web/</code>; может работать параллельно с MOB</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/test-engineer.md">test-engineer</a>, TEST</td>
+<td>Реализация и критерии</td>
+<td>Автотесты, регрессии, результаты прогонов, дефекты</td>
+<td>Pest, Jest, Vitest; дефекты направляет владельцу слоя через оркестратора</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/ux-ui-test-engineer.md">ux-ui-test-engineer</a>, UITEST</td>
+<td>Исходный макет и реализованный экран</td>
+<td>Матрица соответствия, проверка структуры, навигации и состояний</td>
+<td>Может добавлять тесты и тестовые атрибуты; продуктовые исправления делают MOB/WEB</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/code-reviewer.md">code-reviewer</a>, REVIEW</td>
+<td>Изменения и стандарты</td>
+<td>Заключение Critical / Warning / Suggestion</td>
+<td>Только чтение; Critical блокирует слияние по шаблону отчёта</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/security-auditor.md">security-auditor</a>, SEC</td>
+<td>Изменения и конфигурации</td>
+<td>Проверка авторизации, хранения данных, зависимостей, секретов; приоритеты исправлений</td>
+<td>Только чтение; работает независимо от REVIEW</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/devops-engineer.md">devops-engineer</a>, OPS</td>
+<td>Требования к средам и выпуску</td>
+<td>Docker, CI, EAS, nginx, сборки, проверка окружения</td>
+<td>Может идти параллельно с разработкой при отсутствии зависимости от кода</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/technical-writer.md">technical-writer</a>, DOC</td>
+<td>Планы и отчёты остальных ролей</td>
+<td>Реестр, счётчики, архитектура, отчёты, описание API и выпуска</td>
+<td>В конфигурации запрещён Bash; сохранение файла и Git-коммит требуют разных полномочий</td>
+</tr>
+</tbody>
+</table>
+<p>В 11 конфигурациях указана модель <code>claude-fable-5</code>, у DOC — <code>haiku</code>. Это значения файлов; доступность моделей в новой среде запуска надо проверить при переносе.</p>
+<p><strong>Предлагаемое распределение человеческих полномочий при передаче:</strong> заказчик утверждает продуктовый объём и значимые архитектурные решения; руководитель проекта ведёт приоритеты, зависимости и комплектность приёмки; технический исполнитель отвечает за проверяемый результат. Полномочия на слияние и выпуск нужно закрепить за конкретным человеком или ролью с нужными инструментами. В исходных инструкциях слияние поручается оркестратору, хотя Bash ему не предоставлен.</p>
+<p>Основания: <a href="../multi-agent-roles.md">обзор ролей</a>, <a href="../../.claude/agents/orchestrator.md">Orchestrator</a>, <a href="../../.claude/agents/architect.md">Architect</a>, <a href="../../.claude/agents/technical-writer.md">DOC</a>, <a href="../../.claude/agents/ux-ui-test-engineer.md">UITEST</a>. Ссылки на конфигурации всех ролей приведены в таблице.</p>
+<h2 id="section-3">3 Пайплайн разработки</h2>
+<p>Для новой сквозной фичи в проекте установлен следующий порядок. Параллельность разрешена там, где исполнители уже получили необходимые входные артефакты.</p>
+<figure id="diagram-3"><figcaption><span>СХЕМА 03</span>Пайплайн новой сквозной фичи</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 670" role="img" aria-label="Пайплайн новой сквозной фичи"><title>Пайплайн новой сквозной фичи</title><defs><marker id="arr-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#778b9e"/></marker></defs><g font-family="DejaVu Sans,Arial,sans-serif"><polyline points="260,70.0 290,70.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="525,70.0 555,70.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="790,70.0 820,70.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="937.5,115 937.5,140 142.5,140 142.5,205" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="260,250.0 320,250.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="555,250.0 620,250 620,197.5 690,197.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="555,250.0 620,250 620,307.5 690,307.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="990,197.5 1025,197.5 1025,447.5 990,447.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="840.0,345 840.0,410" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="690,447.5 620,447.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="350,447.5 310,447.5 310,412.5 275,412.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="350,447.5 310,447.5 310,507.5 275,507.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="25,412.5 10,412.5 10,602.5 350,602.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><polyline points="150.0,540 150,602.5 350,602.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-2)"/><rect x="25" y="25" width="235" height="90" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="142.5" y="66.0" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Запрос</text><text x="142.5" y="89.0" fill="#d8e5ec" font-size="15" text-anchor="middle">Результат и критерии</text><rect x="290" y="25" width="235" height="90" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="407.5" y="66.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">ARCH</text><text x="407.5" y="89.0" fill="#526b7b" font-size="15" text-anchor="middle">Архитектурный план</text><rect x="555" y="25" width="235" height="90" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="672.5" y="66.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Согласование</text><text x="672.5" y="89.0" fill="#526b7b" font-size="15" text-anchor="middle">Решение пользователя</text><rect x="820" y="25" width="235" height="90" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="937.5" y="66.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">DOC</text><text x="937.5" y="89.0" fill="#526b7b" font-size="15" text-anchor="middle">Задачи и зависимости</text><rect x="25" y="205" width="235" height="90" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="142.5" y="235.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">DEV</text><text x="142.5" y="258.5" fill="#526b7b" font-size="15" text-anchor="middle">Домен · миграции</text><text x="142.5" y="279.5" fill="#526b7b" font-size="15" text-anchor="middle">Тесты до реализации</text><rect x="320" y="205" width="235" height="90" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="437.5" y="235.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">MBE</text><text x="437.5" y="258.5" fill="#526b7b" font-size="15" text-anchor="middle">HTTP API</text><text x="437.5" y="279.5" fill="#526b7b" font-size="15" text-anchor="middle">Ресурсы и контракт</text><rect x="690" y="160" width="300" height="75" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="840.0" y="193.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">MOB</text><text x="840.0" y="216.5" fill="#526b7b" font-size="15" text-anchor="middle">Мобильный клиент</text><rect x="690" y="270" width="300" height="75" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="840.0" y="303.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">WEB</text><text x="840.0" y="326.5" fill="#526b7b" font-size="15" text-anchor="middle">Веб-клиент</text><rect x="690" y="410" width="300" height="75" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="840.0" y="443.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">TEST</text><text x="840.0" y="466.5" fill="#526b7b" font-size="15" text-anchor="middle">Функциональные проверки</text><rect x="350" y="410" width="270" height="75" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="485.0" y="443.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">UITEST</text><text x="485.0" y="466.5" fill="#526b7b" font-size="15" text-anchor="middle">При наличии макета</text><rect x="25" y="380" width="250" height="65" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="150.0" y="408.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">REVIEW</text><text x="150.0" y="431.5" fill="#526b7b" font-size="15" text-anchor="middle">Качество</text><rect x="25" y="475" width="250" height="65" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="150.0" y="503.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">SEC</text><text x="150.0" y="526.5" fill="#526b7b" font-size="15" text-anchor="middle">Безопасность</text><rect x="350" y="565" width="640" height="75" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="670.0" y="598.5" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">DOC · результаты и обновление реестра</text><text x="670.0" y="621.5" fill="#d8e5ec" font-size="15" text-anchor="middle">Нерешённые замечания получают отдельные задачи</text><text x="475" y="364" font-size="15" fill="#607286" text-anchor="middle">MOB и WEB выполняются параллельно</text></g></svg></figure><p><strong>ARCH → согласование.</strong> Новые сущности, изменения API и БД, внешние зависимости и решения между несколькими модулями требуют согласования до реализации. Архитектор выдаёт описание решения и задачи с зависимостями; DOC сохраняет результат.</p>
+<p><strong>DEV → MBE.</strong> DEV готовит домен. Его метод DTT означает Design → Test → Type: проектирование, падающий тест, реализация до зелёного результата. MBE добавляет HTTP-оболочку. Если нужного Action/Service нет, задача блокируется и возвращается координатору.</p>
+<p><strong>MBE → MOB и WEB.</strong> Клиенты начинают интеграцию с подготовленным API. Изменение контракта согласуется до продолжения клиентских задач. <code>snake_case</code> и API Resources связывают типы всех слоёв; преобразование SQLite-представления выполняется внутри sync-адаптера.</p>
+<p><strong>TEST → UITEST → REVIEW и SEC.</strong> TEST проверяет поведение и регрессии. Для работы по макету UITEST проверяет ещё структуру и варианты экрана. REVIEW и SEC формируют независимые заключения. Замечание становится задачей владельцу слоя, после исправления выполняется повторная проверка. DOC фиксирует результаты и оставшиеся ограничения.</p>
+<p>Полная цепочка описывает разработку. Инфраструктурные задачи OPS подключаются по зависимостям, а выпуск рассматривается отдельно в разделе 7.</p>
+<table>
+<thead>
+<tr>
+<th>Сценарий</th>
+<th>Маршрут и особенности</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Новая сквозная фича</td>
+<td>Полный маршрут ARCH → DEV → MBE → MOB/WEB → TEST → UITEST при макете → REVIEW/SEC → DOC</td>
+</tr>
+<tr>
+<td>Исправление бага</td>
+<td>В конфигурации Orchestrator: анализ ARCH → исполнитель слоя → регрессионный TEST → REVIEW. Обзор ролей допускает сокращение до исполнитель → TEST → DOC; единое правило ещё надо закрепить</td>
+</tr>
+<tr>
+<td>Работа по макету</td>
+<td>MOB/WEB → UITEST → исправления владельцем → повторная сверка → DOC</td>
+</tr>
+<tr>
+<td>Изменение инфраструктуры</td>
+<td>OPS → проверка сборки и окружения → DOC; зависимые фичи ожидают готовности среды</td>
+</tr>
+</tbody>
+</table>
+<p>Основания: <a href="../../CLAUDE.md">корневые инструкции</a>, <a href="../multi-agent-roles.md">обзор ролей</a>, <a href="../../.claude/agents/orchestrator.md">Orchestrator</a>, <a href="../08-git-workflow.md">Git workflow</a>.</p>
+<h2 id="section-4">4 Задача и её след в артефактах</h2>
+<p><code>docs/TASKS.md</code> — постоянный реестр между сессиями. Задачи группируются по фичам, имеют ID вида <code>DEV-25</code> или <code>MOB-67</code>, исполнителя, статус, приоритет, зависимости, файлы и бинарные критерии приёмки. TaskCreate/TaskUpdate упоминаются в регламенте как инструменты сессионного управления; их доступность зависит от среды запуска. Они не заменяют реестр в Git.</p>
+<figure id="diagram-4"><figcaption><span>СХЕМА 04</span>Жизненный цикл задачи</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 370" role="img" aria-label="Жизненный цикл задачи"><title>Жизненный цикл задачи</title><defs><marker id="arr-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#778b9e"/></marker></defs><g font-family="DejaVu Sans,Arial,sans-serif"><polyline points="320,100.0 400,100.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-3)"/><polyline points="690,100.0 770,100.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-3)"/><polyline points="175.0,145 175.0,240" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-3)" marker-start="url(#arr-3)"/><polyline points="545.0,55 545,22 175,22 175.0,55" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-3)"/><polyline points="175.0,145 175,194 910,194 910.0,240" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-3)"/><rect x="30" y="55" width="290" height="90" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="175.0" y="96.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">pending</text><text x="175.0" y="119.0" fill="#526b7b" font-size="15" text-anchor="middle">Задача ожидает выполнения</text><rect x="400" y="55" width="290" height="90" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="545.0" y="96.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">in_progress</text><text x="545.0" y="119.0" fill="#526b7b" font-size="15" text-anchor="middle">Исполнитель работает</text><rect x="770" y="55" width="280" height="90" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="910.0" y="96.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">completed</text><text x="910.0" y="119.0" fill="#526b7b" font-size="15" text-anchor="middle">Критерии выполнены</text><rect x="30" y="240" width="290" height="85" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="175.0" y="278.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">blocked</text><text x="175.0" y="301.5" fill="#526b7b" font-size="15" text-anchor="middle">Зависимость не готова</text><rect x="770" y="240" width="280" height="85" rx="12" fill="#f1f4f8" stroke="#728198" stroke-width="1.4"/><text x="910.0" y="278.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">cancelled</text><text x="910.0" y="301.5" fill="#526b7b" font-size="15" text-anchor="middle">Задача отменена</text><text x="545" y="214" font-size="14" fill="#607286" text-anchor="middle">Отмена из pending</text><text x="545" y="357" font-size="16" fill="#607286" text-anchor="middle">ID сохраняется независимо от статуса. completed не означает released.</text></g></svg></figure><p>Схема следует таблице переходов в стандарте управления задачами. Если обнаружена блокировка во время выполнения, координатор останавливает зависимые работы, назначает устранение причины и явно фиксирует состояние в реестре.</p>
+<table>
+<thead>
+<tr>
+<th>Момент</th>
+<th>Передаваемый результат</th>
+<th>Что контролирует руководитель</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Постановка</td>
+<td>Самодостаточная карточка с ID, целью, исполнителем, зависимостями и критериями</td>
+<td>Следующий исполнитель может начать без истории чата</td>
+</tr>
+<tr>
+<td>Передача слоя</td>
+<td>Ссылки на файлы, контракт, ограничения и выполненные проверки</td>
+<td>Входные условия следующей задачи действительно готовы</td>
+</tr>
+<tr>
+<td>Проверка</td>
+<td>Команда, результат прогона, версия кода, дефекты</td>
+<td>Результат относится к проверяемой версии; дефекты получили владельца</td>
+</tr>
+<tr>
+<td>Закрытие</td>
+<td>Выполненные критерии, дата, коммит, обновлённый реестр</td>
+<td>Не смешаны реализация, проверка и выпуск</td>
+</tr>
+<tr>
+<td>Выпуск</td>
+<td>Версия сборки, окружение, проверка после выкладки</td>
+<td>Есть связь между задачей, кодом и тем, что получил пользователь</td>
+</tr>
+</tbody>
+</table>
+<p>Счётчики ведутся отдельно по префиксам. Для ARCH/REVIEW/SEC их обновляет DOC; для пишущих агентов регламент предусматривает обновление исполнителем. В реестре уже учтены номера незавершённых задач. При выдаче нового ID надо сверять и таблицу, и занятые ID, чтобы не создать дубликат. При параллельной работе запись в общий реестр следует координировать.</p>
+<p>По Git-стандарту задача получает одноимённую ветку, коммит <code>[{TASK-ID}] {цель}</code>, затем <code>merge --no-ff</code> в <code>main</code>; rebase, squash и force push запрещены. Однако обзор ролей описывает также ветки <code>feat-*</code> и прямые мелкие изменения, а история содержит <code>feat-*</code> merge-коммиты. Корень Git фактически находится в <code>Napominalky/</code>, общий для трёх слоёв. Правило из старого документа о корне в <code>backend/</code> неприменимо к этому срезу.</p>
+<p>Основания: <a href="../07-task-management.md">управление задачами</a>, <a href="../TASKS.md">реестр</a>, <a href="../08-git-workflow.md">Git workflow</a>, <a href="../multi-agent-roles.md">обзор ролей</a>.</p>
+<h2 id="section-5">5 Карта документации и артефактов</h2>
+<table>
+<thead>
+<tr>
+<th>Артефакт</th>
+<th>Назначение</th>
+<th>Когда нужен руководителю</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../CLAUDE.md">CLAUDE.md</a></td>
+<td>Входная карта проекта и базовая цепочка агентов</td>
+<td>При первом знакомстве и запуске новой сессии</td>
+</tr>
+<tr>
+<td><a href="../../.claude/agents/">.claude/agents</a></td>
+<td>12 конфигураций ролей, права и результаты</td>
+<td>При назначении задачи и разборе ответственности</td>
+</tr>
+<tr>
+<td><a href="../multi-agent-roles.md">multi-agent-roles.md</a></td>
+<td>Обзор взаимодействия и матрица стандартов</td>
+<td>Для общей картины процесса</td>
+</tr>
+<tr>
+<td><a href="../07-task-management.md">07-task-management.md</a></td>
+<td>ID, поля, зависимости, статусы, шаблоны делегирования</td>
+<td>Для проверки качества постановки</td>
+</tr>
+<tr>
+<td><a href="../TASKS.md">TASKS.md</a></td>
+<td>История реализации, критерии, открытые задачи и счётчики</td>
+<td>Основной рабочий документ контроля</td>
+</tr>
+<tr>
+<td><a href="../architecture/mvp-architecture.md">architecture/mvp-architecture.md</a></td>
+<td>Согласованные решения ARCH-1, схема взаимодействия слоёв</td>
+<td>Перед изменением модели данных или обмена</td>
+</tr>
+<tr>
+<td><a href="../07-api.md">07-api.md</a> и <a href="../../backend/app/Http/Resources/">API Resources</a></td>
+<td>Общие правила API и фактическая сериализация</td>
+<td>При передаче API клиентским разработчикам</td>
+</tr>
+<tr>
+<td><a href="../01-general.md">01-general.md</a></td>
+<td>Общие требования, ограничения размера, зависимости</td>
+<td>Общий порог качества</td>
+</tr>
+<tr>
+<td><a href="../02-php.md">02-php.md</a>, <a href="../03-laravel.md">03-laravel.md</a>, <a href="../04-database.md">04-database.md</a></td>
+<td>Правила backend и БД</td>
+<td>Для DEV, MBE, TEST, REVIEW</td>
+</tr>
+<tr>
+<td><a href="../04-typescript-rn.md">04-typescript-rn.md</a>, <a href="../05-typescript-vue.md">05-typescript-vue.md</a></td>
+<td>Правила Mobile и Web</td>
+<td>Для клиентской разработки и ревью</td>
+</tr>
+<tr>
+<td><a href="../06-orchid.md">06-orchid.md</a></td>
+<td>Оставшийся стандарт Orchid</td>
+<td>Не применяется к согласованной Vue-админке</td>
+</tr>
+<tr>
+<td><a href="../08-git-workflow.md">08-git-workflow.md</a></td>
+<td>Ветвление, коммиты, согласование архитектуры, DTT</td>
+<td>Использовать с учётом расхождений из раздела 10</td>
+</tr>
+<tr>
+<td><a href="../reviews/REVIEW-1.md">reviews/REVIEW-1.md</a></td>
+<td>Пример ревью с приоритетами и связью с исправлениями</td>
+<td>Образец контроля замечаний</td>
+</tr>
+<tr>
+<td><a href="../../backend/tests/">backend/tests</a>, тесты Mobile и Web</td>
+<td>Исполняемые проверки</td>
+<td>Доказательство критериев и защита от регрессий</td>
+</tr>
+<tr>
+<td><a href="../../deploy/">deploy</a>, <a href="../../backend/docker-compose.yml">Docker Compose</a>, <a href="../../mobile/eas.json">EAS</a></td>
+<td>Окружения, маршрутизация, сборка и расписание</td>
+<td>Для передачи эксплуатации и выпуска</td>
+</tr>
+</tbody>
+</table>
+<p>В исходном срезе отдельные OpenAPI/Swagger, <code>docs/adr/</code>, CHANGELOG и <code>docs/reviews/SEC-1.md</code> отсутствуют, хотя обязанности DOC предусматривают такие документы. Итог SEC-1 сохранён в TASKS. Архитектурный документ покрывает MVP, но не заменяет журнал последующих решений. <code>backend/README.md</code> и <code>web/README.md</code> присутствуют; корневого README и проектного <code>mobile/README.md</code> нет.</p>
+<p>Макеты <code>*.dc.html</code>, на которые опираются инструкции UITEST, в каталоге не найдены. Для воспроизводимой визуальной приёмки нужно передавать утверждённый макет и его версию вместе с задачей. Исходные макеты следует получить у владельца проекта.</p>
+<h2 id="section-6">6 Приёмка и контроль качества</h2>
+<p>Ниже — рабочая схема приёмки для нового руководителя, составленная из требований ролей. Условия выпуска и ответственных за них нужно закрепить при передаче.</p>
+<table>
+<thead>
+<tr>
+<th>Контрольная точка</th>
+<th>Условие перехода</th>
+<th>Подтверждение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Требования готовы</td>
+<td>Понятны пользовательский результат, объём, зависимости и критерии</td>
+<td>Карточка в TASKS, макет при необходимости</td>
+</tr>
+<tr>
+<td>Архитектура согласована</td>
+<td>Решены вопросы БД, API, зависимостей и совместимости</td>
+<td>План и зафиксированное согласование</td>
+</tr>
+<tr>
+<td>Реализация готова</td>
+<td>Выполнены критерии каждого затронутого слоя</td>
+<td>Изменения кода, проверка типов, тесты, миграции в тестовой среде</td>
+</tr>
+<tr>
+<td>Качество подтверждено</td>
+<td>Регрессии проверены; для макета есть матрица UITEST; блокирующие замечания устранены</td>
+<td>Прогоны TEST, заключения REVIEW/SEC, задачи исправления</td>
+</tr>
+<tr>
+<td>Выпуск подготовлен</td>
+<td>Известны commit, версия пакета, среда, миграции и способ возврата</td>
+<td>Карточка выпуска и сборочный артефакт</td>
+</tr>
+<tr>
+<td>Выпуск принят</td>
+<td>Основные пользовательские сценарии работают после доставки</td>
+<td>Проверка API/Web и установленного мобильного пакета, запись результата</td>
+</tr>
+</tbody>
+</table>
+<p>Контрольные команды из конфигураций проекта: backend — <code>docker exec reminders_app php artisan test --compact</code>; mobile — <code>npm run typecheck</code> и <code>npm test -- --runInBand</code> из <code>mobile/</code>; web — <code>npm run typecheck</code>, <code>npm test</code> и <code>npm run build</code> из <code>web/</code>. Backend-тесты запускаются в тестовом окружении с отдельной БД. Это команды процесса, а не результаты нового прогона в рамках данной передачи.</p>
+<p>Для изменений sync обязательны сценарии: офлайн-создание и редактирование, повторная отправка, удаление и его распространение, конфликт версий, чужой пользователь, некорректная запись в пакете, восстановление на другом устройстве. Для напоминаний дополнительно проверяются часовой пояс, повторение, перенос, локальное уведомление и поведение после перезапуска приложения.</p>
+<p>Структурные тесты UITEST подтверждают наличие, порядок и состояния элементов. Для приёмки поведения и внешнего вида на устройстве полезен отдельный просмотр установленной сборки; успешный Jest/Vitest сам по себе этого не подтверждает.</p>
+<p>Основания: <a href="../../.claude/agents/test-engineer.md">TEST</a>, <a href="../../.claude/agents/ux-ui-test-engineer.md">UITEST</a>, <a href="../../.claude/agents/code-reviewer.md">REVIEW</a>, <a href="../../.claude/agents/security-auditor.md">SEC</a>, <a href="../../.claude/agents/backend-developer.md">DEV</a>.</p>
+<h2 id="section-7">7 Сборка и выпуск версий</h2>
+<p>Автоматизация в текущем каталоге частичная. Следующая схема показывает отдельные каналы выпуска и их состояние по файлам; верхний узел обозначает требуемый вход для управляемого выпуска.</p>
+<figure id="diagram-5"><figcaption><span>СХЕМА 05</span>Каналы сборки и выпуска</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 685" role="img" aria-label="Каналы сборки и выпуска"><title>Каналы сборки и выпуска</title><defs><marker id="arr-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#778b9e"/></marker></defs><g font-family="DejaVu Sans,Arial,sans-serif"><polyline points="540.0,100 540,130 175,130 175.0,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="540.0,100 540,130 540,130 540.0,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="540.0,100 540,130 905,130 905.0,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="175.0,215 175.0,260" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="175.0,345 175.0,390" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="540.0,215 540.0,260" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="540.0,345 540.0,390" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="905.0,215 905.0,260" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="905.0,345 905.0,390" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="1055,302.5 1070,302.5 1070,550 1055,550.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="25,185.0 10,185 10,550 25,550.0" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)" stroke-dasharray="6 5"/><polyline points="175.0,590 175,632.5 365,632.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="540.0,470 540.0,600" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><polyline points="755,430.0 735,430 735,632.5 715,632.5" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-4)"/><rect x="280" y="20" width="520" height="80" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="540.0" y="56.0" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Проверенный commit и решение о выпуске</text><text x="540.0" y="79.0" fill="#d8e5ec" font-size="15" text-anchor="middle">Вход для управляемого выпуска</text><rect x="25" y="155" width="300" height="60" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="175.0" y="191.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Backend</text><rect x="390" y="155" width="300" height="60" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="540.0" y="191.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Web</text><rect x="755" y="155" width="300" height="60" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="905.0" y="191.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Mobile</text><rect x="25" y="260" width="300" height="85" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="175.0" y="298.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Dockerfile</text><text x="175.0" y="321.5" fill="#526b7b" font-size="15" text-anchor="middle">Сборка серверного образа</text><rect x="390" y="260" width="300" height="85" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="540.0" y="298.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Vite build</text><text x="540.0" y="321.5" fill="#526b7b" font-size="15" text-anchor="middle">base=/napominalki/</text><rect x="755" y="260" width="300" height="85" rx="12" fill="#edf3ff" stroke="#4168bc" stroke-width="1.4"/><text x="905.0" y="298.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">EAS Build</text><text x="905.0" y="321.5" fill="#526b7b" font-size="15" text-anchor="middle">Профили в eas.json</text><rect x="25" y="390" width="300" height="80" rx="12" fill="#ffefef" stroke="#ad464b" stroke-width="1.4"/><text x="175.0" y="426.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">CD пока заглушка</text><text x="175.0" y="449.0" fill="#526b7b" font-size="15" text-anchor="middle">Автодоставка не настроена</text><rect x="390" y="390" width="300" height="80" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="540.0" y="426.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">web/dist → nginx</text><text x="540.0" y="449.0" fill="#526b7b" font-size="15" text-anchor="middle">Контейнер reminders_web</text><rect x="755" y="390" width="300" height="80" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="905.0" y="426.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">preview → APK</text><text x="905.0" y="449.0" fill="#526b7b" font-size="15" text-anchor="middle">Внутреннее распространение</text><rect x="25" y="510" width="300" height="80" rx="12" fill="#f1f4f8" stroke="#728198" stroke-width="1.4"/><text x="175.0" y="535.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Описанный прод</text><text x="175.0" y="558.5" fill="#526b7b" font-size="15" text-anchor="middle">reminders_serve</text><text x="175.0" y="579.5" fill="#526b7b" font-size="15" text-anchor="middle">Отдельная схема запуска</text><rect x="755" y="510" width="300" height="80" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="905.0" y="535.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">production → AAB</text><text x="905.0" y="558.5" fill="#526b7b" font-size="15" text-anchor="middle">URL и публикацию</text><text x="905.0" y="579.5" fill="#526b7b" font-size="15" text-anchor="middle">требуется подготовить</text><rect x="365" y="600" width="350" height="65" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="540.0" y="628.5" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">Проверка после выпуска</text><text x="540.0" y="651.5" fill="#d8e5ec" font-size="15" text-anchor="middle">Версия · среда · результат</text><text x="540" y="555" font-size="15" fill="#607286" text-anchor="middle">Способы доставки различаются</text></g></svg></figure><table>
+<thead>
+<tr>
+<th>Канал</th>
+<th>Что есть в репозитории</th>
+<th>Что это подтверждает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend CI</td>
+<td><code>backend/.github/workflows/test.yml</code>: PR, PHP 8.5, PostgreSQL 17, Redis 7, Pest</td>
+<td>Заготовку проверки. Файл вложен в <code>backend/</code>, а filters, working-directory и cache-path используют старый <code>project/</code></td>
+</tr>
+<tr>
+<td>Backend CD</td>
+<td><code>backend/.github/workflows/deploy.yml</code>: сборка Docker-образа</td>
+<td>Доставка и SSH-шаги закомментированы; последний шаг прямо сообщает, что deploy надо настроить</td>
+</tr>
+<tr>
+<td>Web</td>
+<td>Скрипт сборки в <code>web/package.json</code>, nginx-конфиги в <code>deploy/</code>, записи выкладок в TASKS</td>
+<td>Существующий путь сборки и обслуживания SPA; отдельного workflow Web в срезе нет</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td><code>mobile/eas.json</code>, <code>app.json</code>, корневой <code>.easignore</code></td>
+<td>Профили development/preview/production; preview — внутренний APK, production — Android App Bundle</td>
+</tr>
+<tr>
+<td>Планировщик</td>
+<td><code>deploy/schedule.cron</code> и <code>backend/routes/console.php</code></td>
+<td>Описан ежеминутный вызов Laravel scheduler, который запускает очистку выполненных напоминаний ежечасно</td>
+</tr>
+</tbody>
+</table>
+<p>В корне монорепозитория <code>.github/workflows/</code> отсутствует. Поэтому найденные вложенные YAML и устаревшие пути нельзя считать доказательством действующего CI. Успешные запуски на удалённом хостинге Git не проверялись.</p>
+<p>По <code>deploy/jemsoft-napominalki.nginx.conf</code> и журналу задач веб обслуживался на <code>jemsoft.ru/napominalki/</code>: внешний <code>nginx-proxy</code> направляет API в <code>reminders_serve:8000</code>, а SPA в <code>reminders_web:8080</code>. Backend обслуживается через <code>php artisan serve</code>. Это отдельная схема от <code>docker-compose.prod.yml</code>; внешняя конфигурация proxy расположена за пределами данного репозитория.</p>
+<p>Для Web описана сборка <code>VITE_API_URL=/napominalki npm run build -- --base=/napominalki/</code>. Каталог <code>web/dist</code> подключается к nginx. Сценарии открытия Заметок и Календаря после выкладки существенны: OPS-11/WEB-51 устраняли поломку ленивых маршрутов из-за старых JS-чанков.</p>
+<p><strong>Mobile требует отдельной подготовки production-профиля.</strong> Preview указывает <code>https://jemsoft.ru/napominalki</code>. Development и production содержат адреса <code>*.remindersapp.local/api/v1</code>, тогда как <code>mobile/src/api/client.ts</code> сам добавляет <code>/api/v1</code>. Из конфигурации следует дублирование пути; адреса также требуют замены на целевые окружения. Раздел <code>submit.production</code> пуст, автоматическая публикация в магазины не подтверждена.</p>
+<p>Compose фиксирует <code>name: project</code> для сохранения имён существующих ресурсов и томов. Это намеренное наследие переименования каталога, его нельзя автоматически приравнивать к ошибочным <code>project/</code> в CI.</p>
+<p>Основания: <a href="../../backend/.github/workflows/test.yml">backend CI</a>, <a href="../../backend/.github/workflows/deploy.yml">backend CD</a>, <a href="../../deploy/jemsoft-napominalki.nginx.conf">описанная схема прода</a>, <a href="../../deploy/reminders-web.nginx.conf">nginx Web</a>, <a href="../../mobile/eas.json">EAS</a>, <a href="../../mobile/src/api/client.ts">Mobile API client</a>, <a href="../../deploy/schedule.cron">cron</a>, <a href="../TASKS.md">TASKS</a>.</p>
+<h2 id="section-8">8 Пример полного цикла замечания</h2>
+<p>REVIEW-1 от 29 сентября 2026 года показывает, как результат контроля превращается в отдельные задачи. Ревью выявило сбой синхронизации: пункт без допустимого родительского списка мог обрушить весь push-пакет. Мобильный цикл после ошибки не переходил к pull, и обмен устройства блокировался.</p>
+<figure id="diagram-6"><figcaption><span>СХЕМА 06</span>Замечания REVIEW-1 и задачи исправления</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 610" role="img" aria-label="Замечания REVIEW-1 и задачи исправления"><title>Замечания REVIEW-1 и задачи исправления</title><defs><marker id="arr-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#778b9e"/></marker></defs><g font-family="DejaVu Sans,Arial,sans-serif"><polyline points="540.0,95 540,125 142.5,125 142.5,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="540.0,95 540,125 407.5,125 407.5,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="540.0,95 540,125 672.5,125 672.5,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="540.0,95 540,125 937.5,125 937.5,155" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="142.5,240 142.5,305" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="407.5,240 407.5,305" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="672.5,240 672.5,305" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="937.5,240 937.5,305" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="142.5,410 142.5,445 462.5,445 462.5,475" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><polyline points="407.5,410 407.5,445 462.5,445 462.5,475" fill="none" stroke="#778b9e" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr-5)"/><rect x="245" y="15" width="590" height="80" rx="12" fill="#173449" stroke="#173449" stroke-width="1.4"/><text x="540.0" y="51.0" fill="#ffffff" font-size="18" font-weight="700" text-anchor="middle">REVIEW-1 · 29 сентября 2026</text><text x="540.0" y="74.0" fill="#d8e5ec" font-size="15" text-anchor="middle">Sync · статусы · комментарии</text><rect x="25" y="155" width="235" height="85" rx="12" fill="#ffefef" stroke="#ad464b" stroke-width="1.4"/><text x="142.5" y="193.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Critical</text><text x="142.5" y="216.5" fill="#526b7b" font-size="15" text-anchor="middle">Запись без родителя</text><rect x="290" y="155" width="235" height="85" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="407.5" y="193.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Warning</text><text x="407.5" y="216.5" fill="#526b7b" font-size="15" text-anchor="middle">Размер push-пакета</text><rect x="555" y="155" width="235" height="85" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="672.5" y="193.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Warning</text><text x="672.5" y="216.5" fill="#526b7b" font-size="15" text-anchor="middle">Сравнение времени</text><rect x="820" y="155" width="235" height="85" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="937.5" y="193.5" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">Warning</text><text x="937.5" y="216.5" fill="#526b7b" font-size="15" text-anchor="middle">Большой Vue-компонент</text><rect x="25" y="305" width="235" height="105" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="142.5" y="343.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">DEV-23</text><text x="142.5" y="366.0" fill="#526b7b" font-size="15" text-anchor="middle">Защита и регрессия</text><text x="142.5" y="387.0" fill="#526b7b" font-size="15" text-anchor="middle">completed</text><rect x="290" y="305" width="235" height="105" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="407.5" y="343.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">MBE-21</text><text x="407.5" y="366.0" fill="#526b7b" font-size="15" text-anchor="middle">Лимит 500 записей</text><text x="407.5" y="387.0" fill="#526b7b" font-size="15" text-anchor="middle">completed</text><rect x="555" y="305" width="235" height="105" rx="12" fill="#e9f7f2" stroke="#25806c" stroke-width="1.4"/><text x="672.5" y="343.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">MOB-65</text><text x="672.5" y="366.0" fill="#526b7b" font-size="15" text-anchor="middle">Сравнение timestamp</text><text x="672.5" y="387.0" fill="#526b7b" font-size="15" text-anchor="middle">completed</text><rect x="820" y="305" width="235" height="105" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="937.5" y="343.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">WEB-49</text><text x="937.5" y="366.0" fill="#526b7b" font-size="15" text-anchor="middle">Рефакторинг</text><text x="937.5" y="387.0" fill="#526b7b" font-size="15" text-anchor="middle">pending</text><rect x="190" y="475" width="545" height="95" rx="12" fill="#fff5df" stroke="#aa721d" stroke-width="1.4"/><text x="462.5" y="508.0" fill="#20394b" font-size="18" font-weight="700" text-anchor="middle">DEV-24 · pending</text><text x="462.5" y="531.0" fill="#526b7b" font-size="15" text-anchor="middle">Изоляция ошибки записи · разбиение outbox</text><text x="462.5" y="552.0" fill="#526b7b" font-size="15" text-anchor="middle">Получение изменений при сбое отправки</text><text x="540" y="595" font-size="15" fill="#607286" text-anchor="middle">Конкретный дефект закрыт; развитие устойчивости остаётся в бэклоге</text></g></svg></figure><p>DOC связал отчёт с исправлениями в реестре. В REVIEW-1 отмечены закрытые Critical и Warning, а оставшиеся работы сохранены в бэклоге. Руководитель получает прослеживаемую цепочку: <strong>замечание → задача → код и тест → результат → остаточное ограничение</strong>.</p>
+<p>Закрытый DEV-23 устраняет конкретный случай записи без родителя. Более общая устойчивость пакета остаётся в DEV-24. В частности, сервер уже ограничивает пакет 500 изменениями, а клиент в этом срезе отправляет накопленный outbox целиком. Это основание проверить приоритет DEV-24 при планировании следующей итерации.</p>
+<p>Основания: <a href="../reviews/REVIEW-1.md">REVIEW-1</a>, карточки DEV-23/MBE-21/MOB-65/WEB-49/DEV-24 в <a href="../TASKS.md">TASKS</a>, <a href="../../mobile/src/services/sync/pushChanges.ts">pushChanges</a>.</p>
+<h2 id="section-9">9 Незавершённые работы на передаваемом срезе</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Приоритет в реестре</th>
+<th>Что остаётся</th>
+<th>Условие завершения</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEV-24</td>
+<td>medium</td>
+<td>Изоляция ошибки одной sync-записи; разбиение outbox; получение изменений при сбое отправки</td>
+<td>Плохая запись не блокирует остальные и pull; изменение ответа согласовано через ARCH</td>
+</tr>
+<tr>
+<td>MOB-66</td>
+<td>medium</td>
+<td>Поддержка именованных цветов заметок из Web</td>
+<td>Цвет, пришедший с сервера, корректно отображается и редактируется на Mobile</td>
+</tr>
+<tr>
+<td>MOB-67</td>
+<td>medium</td>
+<td>Локальное удаление выполненных напоминаний старше 7 дней для офлайн/гостевого режима</td>
+<td>Очистка работает без сервера; отменяется локальное уведомление, изменение корректно участвует в sync</td>
+</tr>
+<tr>
+<td>WEB-49</td>
+<td>low</td>
+<td>Разделение большого <code>LkReminderFormDialog.vue</code> на меньшие части</td>
+<td>Соблюдён критерий размера, существующие сценарии и тесты сохранены</td>
+</tr>
+</tbody>
+</table>
+<p>В сводке TASKS указаны <strong>157 completed и 4 pending</strong>. Подсчёт отдельных карточек уровня <code>###</code>, начинающихся с ID, даёт <strong>157 карточек всего: 153 completed и 4 pending</strong>. Часть карточек объединяет несколько ID, есть FEAT-записи. Поэтому эти показатели нельзя использовать как единую метрику выполненных задач до согласования единицы учёта. Счётчики префиксов показывают номера, а не объём выполненной работы.</p>
+<p>Для контроля новой итерации целесообразно отслеживать принятые критерии, блокировки, открытые дефекты по серьёзности и версии выпущенных артефактов. Само количество коммитов или выданных ID не показывает готовность пользовательской функции.</p>
+<p>Источник: <a href="../TASKS.md">TASKS</a>, состояние исходного файла на 29 сентября 2026 года.</p>
+<h2 id="section-10">10 Что нужно согласовать при передаче</h2>
+<table>
+<thead>
+<tr>
+<th>Вопрос</th>
+<th>Основание в исходниках</th>
+<th>Действие для руководителя</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Единый Git-процесс</td>
+<td><code>08-git-workflow</code> требует ветку по ID; обзор ролей допускает <code>feat-*</code> и прямые мелкие изменения</td>
+<td>Выбрать одно правило, определить полномочия слияния и обновить обе инструкции</td>
+</tr>
+<tr>
+<td>Исполнитель Git-операций</td>
+<td>Orchestrator назначено слияние без Bash; DOC описан как автор завершающего коммита при запрете Bash</td>
+<td>Разделить подготовку артефакта и выполнение Git-операции, назначить ответственного</td>
+</tr>
+<tr>
+<td>Противоречивые технические инструкции</td>
+<td>В ролях и API-документе остались FCM; в Architect — camelCase; в стандартах — Orchid. ARCH-1 согласовал локальные уведомления, snake_case и Vue</td>
+<td>Согласованные решения и текущий код использовать как опору; привести шаблоны ролей в соответствие</td>
+</tr>
+<tr>
+<td>Версии и пути</td>
+<td>Mobile AGENTS направляет к Expo 56, package.json содержит Expo 54; старый Git-документ считает backend корнем</td>
+<td>Уточнить целевой SDK, привести инструкции к одной версии и корню монорепозитория</td>
+</tr>
+<tr>
+<td>Работающий CI и воспроизводимый выпуск</td>
+<td>Вложенные workflows, старые пути, deploy-заглушка; фактическая схема proxy за пределами репозитория</td>
+<td>Оформить отдельные OPS-задачи и принять их по успешному запуску и проверке выпуска</td>
+</tr>
+<tr>
+<td>Передаваемые макеты и решения</td>
+<td>Макеты, OpenAPI, отдельные ADR и SEC-отчёт отсутствуют в срезе</td>
+<td>Определить постоянные места хранения и привязать артефакты к задачам</td>
+</tr>
+<tr>
+<td>Решения по безопасности</td>
+<td>SEC-1 содержит принятое пользователем решение оставить Web Bearer-токен в localStorage; часть рекомендаций не вошла в объём исправлений</td>
+<td>Передать новому ответственному историю решения и владельца его пересмотра</td>
+</tr>
+<tr>
+<td>Учёт работы</td>
+<td>Сводка и карточки TASKS дают разные totals; встречаются составные задачи</td>
+<td>Выбрать единицу учёта, сверить сводку, сохранить существующие ID</td>
+</tr>
+</tbody>
+</table>
+<p>Это пункты организации передачи. Они не означают, что все соответствующие технические изменения уже поставлены в бэклог или выполнены.</p>
+<h2 id="section-11">11 Порядок принятия проекта руководителем</h2>
+<ol>
+<li>Получить доступ к репозиторию и согласовать, какой checkout и commit являются рабочей базой. Прочитать CLAUDE, обзор ролей, архитектуру и четыре открытые задачи.</li>
+<li>Назначить людей, отвечающих за продуктовые решения, приёмку, слияние и выпуск. Проверить, что среда запуска предоставляет агентам требуемые инструменты и модели.</li>
+<li>Зафиксировать правила ветвления, обновления TASKS и обработки замечаний. Проверить на небольшой задаче передачу от постановки до приёмки.</li>
+<li>Совместно с OPS сверить реальные среды с конфигурациями: домен, proxy, контейнеры, БД, scheduler, EAS-проект, сборочные профили, резервное копирование и восстановление. Передать доступы через принятый канал управления секретами.</li>
+<li>Собрать одну воспроизводимую тестовую версию и принять её по ключевым пользовательским сценариям. Сохранить commit, результаты проверок и идентификатор сборки.</li>
+<li>Сформировать ближайшую итерацию из четырёх открытых задач и работ по устранению расхождений. Выпуск оформлять отдельно от статуса разработки.</li>
+</ol>
+<p>Шаблон записи для управления выпуском:</p>
+<pre><code>Цель и пользовательские сценарии:
+Задачи и ответственные:
+Commit и версии Backend / Web / Mobile:
+Окружение и способ доставки:
+Изменения API и миграции:
+Проверки TEST / UITEST / REVIEW / SEC:
+Открытые ограничения и решения по ним:
+Проверка после выкладки и способ возврата:
+Кто принял результат и когда:
+</code></pre><div class="foot">Описание основано на передаваемом каталоге Napominalky. Схемы встроены в файл; для чтения источников требуется репозиторий. Подготовлено 19 октября 2026 года.</div></main></div></body></html>

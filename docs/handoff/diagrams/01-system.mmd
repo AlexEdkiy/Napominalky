@@ -1,0 +1,11 @@
+flowchart TB
+  MU[Пользователь мобильного приложения] --> M[Mobile · React Native и Expo]
+  M --> L[SQLite и Drizzle · локальные данные]
+  L --> O[Outbox · очередь изменений]
+  O --> S[Sync · отправка и получение изменений]
+  S <--> A[Backend · Laravel REST API]
+  W[Web · Vue · личный кабинет и админка] <--> A
+  A --> D[Домен · Actions · Policies · модели]
+  D --> P[PostgreSQL · данные и ревизии]
+  A --> R[Redis · инфраструктура]
+  M --> N[Локальные уведомления на устройстве]

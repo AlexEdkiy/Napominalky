@@ -1,0 +1,7 @@
+flowchart LR
+  P[pending · готовится к работе] --> I[in_progress · выполняется]
+  P --> B[blocked · зависимость не готова]
+  B --> P
+  P --> X[cancelled · отменена]
+  I --> C[completed · критерии выполнены]
+  I --> P

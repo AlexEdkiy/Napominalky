@@ -1,0 +1,11 @@
+flowchart TB
+  R[REVIEW-1 · sync, статусы, комментарии] --> C[Critical · запись без родителя ломает пакет]
+  C --> D[DEV-23 · защита и регрессионные тесты · completed]
+  R --> W1[Warning · размер пакета]
+  W1 --> M[MBE-21 · максимум 500 изменений · completed]
+  R --> W2[Warning · сравнение времени]
+  W2 --> MO[MOB-65 · сравнение timestamp · completed]
+  R --> W3[Warning · большой Vue-компонент]
+  W3 --> WEB[WEB-49 · рефакторинг · pending]
+  D --> NEXT[DEV-24 · изоляция ошибок и чанки · pending]
+  M --> NEXT

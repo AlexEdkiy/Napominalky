@@ -1,0 +1,15 @@
+flowchart TB
+  C[Проверенный commit и решение о выпуске] --> B[Backend]
+  C --> W[Web]
+  C --> M[Mobile]
+  B --> BC[Dockerfile · сборка образа]
+  BC --> BG[deploy.yml · доставка пока заглушка]
+  B --> BP[Описанный прод · reminders_serve]
+  W --> WB[Vite build · base /napominalki/]
+  WB --> WP[web/dist · nginx reminders_web]
+  M --> E[EAS Build]
+  E --> EP[preview · внутренний APK]
+  E --> ER[production · AAB · конфигурация требует исправления]
+  BP --> V[Проверка окружения и фиксация выпуска]
+  WP --> V
+  EP --> V
