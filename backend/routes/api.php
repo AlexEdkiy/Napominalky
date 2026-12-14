@@ -54,6 +54,7 @@ use App\Http\Controllers\ShoppingLists\UpdateController as ListUpdateController;
 use App\Http\Controllers\Sync\ChangesController as SyncChangesController;
 use App\Http\Controllers\Sync\ConflictsController as SyncConflictsController;
 use App\Http\Controllers\Sync\PushController as SyncPushController;
+use App\Http\Controllers\Sync\StatusController as SyncStatusController;
 use App\Http\Middleware\EnsureAccountEmailVerified;
 use App\Http\Middleware\GuardSyncWrites;
 use Illuminate\Support\Facades\Route;
@@ -181,6 +182,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         // Sync — delta sync engine (FR-33..FR-37)
         Route::prefix('sync')->name('sync.')->group(function (): void {
+            Route::get('status', SyncStatusController::class)->name('status');
+
             // GET  /api/v1/sync/changes   → Sync\ChangesController  (pull: ?since={revision})
             Route::get('changes', SyncChangesController::class)->name('changes');
             // POST /api/v1/sync/push      → Sync\PushController     (push outbox batch)

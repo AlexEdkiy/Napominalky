@@ -47,6 +47,7 @@ final class SyncPushService
     public function push(User $user, array $changes): SyncPushResultData
     {
         return $this->guard->write($user->id, function () use ($user, $changes): SyncPushResultData {
+            $this->guard->requireSyncEnabled($user->id);
             $applied = [];
             $conflicts = [];
             $maxRevision = 0;

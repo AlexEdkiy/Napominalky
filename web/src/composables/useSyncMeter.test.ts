@@ -1,16 +1,17 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetSyncMeterForTests, useSyncMeter } from './useSyncMeter'
 import { syncApi } from '@/api/syncApi'
 import { resetLkFormsForTests, useLkForms } from '@/composables/useLkForms'
 
-const emptyChangesResponse = {
-  data: { notes: [], shopping_lists: [], shopping_list_items: [], reminders: [] },
-  meta: { cursor: 1, has_more: false },
+const syncStatus = {
+  sync_enabled: true, cursor: 1,
 }
 
 describe('useSyncMeter', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     resetSyncMeterForTests()
     resetLkFormsForTests()
@@ -18,9 +19,9 @@ describe('useSyncMeter', () => {
 
   it('sets isSyncing while the request is in flight and records lastSyncedAt on success', async () => {
     let resolveChanges: (() => void) | undefined
-    vi.mocked(syncApi.fetchChanges).mockReturnValue(
+    vi.mocked(syncApi.fetchStatus).mockReturnValue(
       new Promise((resolve) => {
-        resolveChanges = () => resolve(emptyChangesResponse)
+        resolveChanges = () => resolve(syncStatus)
       }),
     )
     const { isSyncing, lastSyncedAt, runSync } = useSyncMeter()
@@ -33,11 +34,11 @@ describe('useSyncMeter', () => {
 
     expect(isSyncing.value).toBe(false)
     expect(lastSyncedAt.value).toBeInstanceOf(Date)
-    expect(syncApi.fetchChanges).toHaveBeenCalledWith(0)
+    expect(syncApi.fetchStatus).toHaveBeenCalledWith()
   })
 
   it('clears isSyncing and records an error without throwing when the request fails', async () => {
-    vi.mocked(syncApi.fetchChanges).mockRejectedValue(new Error('network down'))
+    vi.mocked(syncApi.fetchStatus).mockRejectedValue(new Error('network down'))
     const { isSyncing, error, runSync } = useSyncMeter()
 
     await expect(runSync()).resolves.toBeUndefined()
@@ -48,9 +49,9 @@ describe('useSyncMeter', () => {
 
   it('ignores a concurrent runSync call while one is already in flight', async () => {
     let resolveChanges: (() => void) | undefined
-    vi.mocked(syncApi.fetchChanges).mockReturnValue(
+    vi.mocked(syncApi.fetchStatus).mockReturnValue(
       new Promise((resolve) => {
-        resolveChanges = () => resolve(emptyChangesResponse)
+        resolveChanges = () => resolve(syncStatus)
       }),
     )
     const { runSync } = useSyncMeter()
@@ -61,11 +62,11 @@ describe('useSyncMeter', () => {
     resolveChanges?.()
     await Promise.all([first, second])
 
-    expect(syncApi.fetchChanges).toHaveBeenCalledTimes(1)
+    expect(syncApi.fetchStatus).toHaveBeenCalledTimes(1)
   })
 
   it('bumps the tasks/notes/reminders versions after a successful sync so open sections reload', async () => {
-    vi.mocked(syncApi.fetchChanges).mockResolvedValue(emptyChangesResponse)
+    vi.mocked(syncApi.fetchStatus).mockResolvedValue(syncStatus)
     const { runSync } = useSyncMeter()
     const { tasksVersion, notesVersion, remindersVersion } = useLkForms()
 
@@ -83,7 +84,7 @@ describe('useSyncMeter', () => {
   })
 
   it('does not bump the section versions when the sync request fails', async () => {
-    vi.mocked(syncApi.fetchChanges).mockRejectedValue(new Error('network down'))
+    vi.mocked(syncApi.fetchStatus).mockRejectedValue(new Error('network down'))
     const { runSync } = useSyncMeter()
     const { tasksVersion, notesVersion, remindersVersion } = useLkForms()
 
@@ -96,9 +97,9 @@ describe('useSyncMeter', () => {
 
   it('bumps each section version only once for concurrent runSync calls (overlap guard)', async () => {
     let resolveChanges: (() => void) | undefined
-    vi.mocked(syncApi.fetchChanges).mockReturnValue(
+    vi.mocked(syncApi.fetchStatus).mockReturnValue(
       new Promise((resolve) => {
-        resolveChanges = () => resolve(emptyChangesResponse)
+        resolveChanges = () => resolve(syncStatus)
       }),
     )
     const { runSync } = useSyncMeter()
@@ -115,7 +116,7 @@ describe('useSyncMeter', () => {
   })
 
   it('shares state across every consumer (module-level singleton)', async () => {
-    vi.mocked(syncApi.fetchChanges).mockResolvedValue(emptyChangesResponse)
+    vi.mocked(syncApi.fetchStatus).mockResolvedValue(syncStatus)
     const a = useSyncMeter()
     const b = useSyncMeter()
 
@@ -128,7 +129,7 @@ describe('useSyncMeter', () => {
 
 vi.mock('@/api/syncApi', () => ({
   syncApi: {
-    fetchChanges: vi.fn(),
+    fetchStatus: vi.fn(),
     fetchConflicts: vi.fn(),
   },
 }))

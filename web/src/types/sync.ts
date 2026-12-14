@@ -48,3 +48,9 @@ export interface SyncChangesParams {
   since: number
   limit?: number
 }
+
+/** Статус аккаунта. При выключенной синхронизации ревизия не выдаётся. */
+export interface SyncStatus {
+  sync_enabled: boolean
+  cursor: number | null
+}

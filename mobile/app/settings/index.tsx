@@ -89,7 +89,9 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>{t("Синхронизация")}</Text>
         <SettingRow
           label={t("Синхронизация с сервером")}
-          hint={syncError ?? (!canSync ? t("Войдите в аккаунт для синхронизации.") : isSyncUpdating ? t("Обновление...") : !syncEnabled ? t("Выключена. Изменения сохраняются только на устройстве.") : undefined)}
+          hint={syncError ?? (!canSync ? t("Войдите в аккаунт для синхронизации.") : isSyncUpdating ? t("Обновление...") : syncEnabled
+            ? t("Выключение остановит обмен на всех устройствах аккаунта. Кабинет останется доступен.")
+            : t("Изменения остаются на устройстве. Включение разрешит обмен для аккаунта."))}
           right={
             <Switch
               value={syncEnabled}

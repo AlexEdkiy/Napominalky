@@ -60,6 +60,17 @@ final class SyncWriteGuard
         return $this->locked(DB::connection(), $userId, false, $page);
     }
 
+    /** Only for push/pull inside the owner lock. REST writes remain available. */
+    public function requireSyncEnabled(int $userId): void
+    {
+        if (! User::query()->whereKey($userId)->value('sync_enabled')) {
+            abort(response()->json([
+                'code' => 'sync_disabled',
+                'message' => 'Синхронизация отключена для аккаунта.',
+            ], 403));
+        }
+    }
+
     private function locked(
         Connection $db,
         int $userId,

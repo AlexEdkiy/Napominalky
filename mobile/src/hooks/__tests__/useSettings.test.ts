@@ -25,7 +25,7 @@ it('shows the effective state when server and local settings disagree', async ()
   const { result } = await mount()
   expect(result.current.syncEnabled).toBe(false)
   await act(async () => { result.current.toggleSync() })
-  await waitFor(() => expect(update).toHaveBeenCalledWith(true))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(true, 'fixture-token'))
   await waitFor(() => expect(result.current.syncEnabled).toBe(true))
 })
 it('OFF immediately pauses locally and a network failure cannot enable it again', async () => {
@@ -62,4 +62,17 @@ it('does not apply a settings response to another account', async () => {
   await waitFor(() => expect(result.current.isSyncUpdating).toBe(false))
   expect(useAuthStore.getState().user).toBeNull()
   expect(useAuthStore.getState().syncEnabled).toBe(false)
+})
+
+it('waits for the account before enabling local transfer even if the cached profile says ON', async () => {
+  useSettingsStore.setState({ syncEnabled: false })
+  let resolve!: (value: User) => void
+  update.mockImplementationOnce(() => new Promise((done) => { resolve = done }))
+  const { result } = await mount()
+  await act(async () => { result.current.toggleSync() })
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  expect(useSettingsStore.getState().syncEnabled).toBe(false)
+  expect(result.current.syncEnabled).toBe(false)
+  await act(async () => { resolve(user) })
+  await waitFor(() => expect(result.current.syncEnabled).toBe(true))
 })

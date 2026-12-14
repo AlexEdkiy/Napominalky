@@ -22,23 +22,25 @@ const emit = defineEmits<{
 
 const route = useRoute()
 const auth = useAuthStore()
-const { isSyncing, lastSyncedAt, runSync } = useSyncMeter()
+const { isSyncing, lastSyncedAt, error: syncError, runSync } = useSyncMeter()
 
 const userLabel = computed(() => getUserDisplayName(auth.user))
 const userInitial = computed(() => getUserInitial(auth.user))
 
 const syncStatusLabel = computed<string>(() => {
   if (isSyncing.value) {
-    return 'Синхронизация…'
+    return 'Обновление…'
   }
+  if (syncError.value) return 'Нет связи с сервером'
+  if (auth.user?.sync_enabled === false) return 'Обмен выключен'
   if (lastSyncedAt.value) {
     const time = lastSyncedAt.value.toLocaleTimeString('ru-RU', {
       hour: '2-digit',
       minute: '2-digit',
     })
-    return `Синхронизировано в ${time}`
+    return `Обновлено в ${time}`
   }
-  return 'Ожидание синхронизации'
+  return 'Обновить данные'
 })
 
 function badgeFor(key: 'activeTasks' | 'notes' | undefined): number | null {
@@ -105,10 +107,10 @@ function handleCreateClick(event: MouseEvent): void {
         type="button"
         class="lk-sidebar__sync"
         :class="{ 'lk-sidebar__sync--syncing': isSyncing }"
-        aria-label="Запустить синхронизацию с сервером"
+        aria-label="Обновить данные кабинета"
         @click="runSync"
       >
-        <span class="lk-sidebar__sync-label">Синхронизация с сервером</span>
+        <span class="lk-sidebar__sync-label">Обмен с устройствами</span>
         <div class="lk-sidebar__sync-track"><div class="lk-sidebar__sync-fill" /></div>
         <span class="lk-sidebar__sync-status">{{ syncStatusLabel }}</span>
       </button>

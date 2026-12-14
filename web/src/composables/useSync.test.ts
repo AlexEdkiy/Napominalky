@@ -49,16 +49,15 @@ describe('useSync', () => {
     expect(unresolvedCount.value).toBe(1)
   })
 
-  it('loadStatus stores the delta-pull cursor', async () => {
-    vi.mocked(syncApi.fetchChanges).mockResolvedValue({
-      data: { notes: [], shopping_lists: [], shopping_list_items: [], reminders: [] },
-      meta: { cursor: 42, has_more: false },
+  it('loadStatus stores the account revision', async () => {
+    vi.mocked(syncApi.fetchStatus).mockResolvedValue({
+      sync_enabled: true, cursor: 42,
     })
 
     const { status, loadStatus } = useSync()
     await loadStatus()
 
-    expect(syncApi.fetchChanges).toHaveBeenCalledWith(0)
+    expect(syncApi.fetchStatus).toHaveBeenCalledWith()
     expect(status.value?.cursor).toBe(42)
   })
 
@@ -76,6 +75,6 @@ describe('useSync', () => {
 vi.mock('@/api/syncApi', () => ({
   syncApi: {
     fetchConflicts: vi.fn(),
-    fetchChanges: vi.fn(),
+    fetchStatus: vi.fn(),
   },
 }))

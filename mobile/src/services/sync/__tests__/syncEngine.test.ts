@@ -163,3 +163,45 @@ it('MOB-79 keeps a committed page and an in-flight draft, then retries just the 
   expect(await repo().getNoteByUuid('reject-me')).toMatchObject({ title: 'Second page' })
   expect(queue()).toEqual([])
 })
+
+it.each(['push', 'pull'])('MOB-80 respects an account pause during %s and resumes after profile refresh', async (step) => {
+  const denied = Object.assign(new AxiosError('Forbidden'), {
+    response: { status: 403, data: { code: 'sync_disabled' } },
+  })
+  if (step === 'push') {
+    await repo().createNote({ title: 'Keep until enabled' })
+    push.mockRejectedValueOnce(denied)
+  } else {
+    pull.mockRejectedValueOnce(denied)
+  }
+  const pending = queue()
+  expect(await syncEngine.sync()).toEqual({ ok: false, error: 'sync_disabled' })
+  expect(useAuthStore.getState().syncEnabled).toBe(false)
+  expect(useAuthStore.getState().token).toBe('fixture-token')
+  expect(useSettingsStore.getState().syncEnabled).toBe(true)
+  expect(await syncEngine.sync({ force: true })).toEqual({ ok: false, error: 'sync_disabled' })
+  expect(push.mock.calls.length + pull.mock.calls.length).toBe(1)
+  expect(queue()).toEqual(pending)
+  expect(await getLastPulledRevision(mockDb)).toBe(0)
+  expect(await getLastSyncedAt(mockDb)).toBeNull()
+  useAuthStore.setState({ syncEnabled: true })
+  expect(await syncEngine.sync()).toMatchObject({ ok: true, pushed: pending.length })
+  expect(queue()).toEqual([])
+})
+
+it('does not interpret other forbidden responses as an account pause', async () => {
+  pull.mockRejectedValueOnce(Object.assign(new AxiosError('Forbidden'), {
+    response: { status: 403, data: { code: 'other' } },
+  }))
+  expect((await syncEngine.sync()).ok).toBe(false)
+  expect(useAuthStore.getState().syncEnabled).toBe(true)
+})
+
+it('ignores a pause arriving after the account changed', async () => {
+  pull.mockImplementationOnce(async () => {
+    useAuthStore.setState({ token: 'another-token', syncEnabled: true })
+    throw Object.assign(new AxiosError('Forbidden'), { response: { status: 403, data: { code: 'sync_disabled' } } })
+  })
+  expect(await syncEngine.sync()).toMatchObject({ ok: false, error: 'sync_cancelled' })
+  expect(useAuthStore.getState().syncEnabled).toBe(true)
+})

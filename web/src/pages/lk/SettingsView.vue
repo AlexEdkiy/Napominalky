@@ -61,6 +61,7 @@ function handleNotificationsToggle(event: Event): void {
     <!-- Синхронизация -->
     <section class="settings__section" aria-labelledby="sync-heading">
       <h2 id="sync-heading" class="settings__section-title">Синхронизация</h2>
+      <p class="settings__hint">Выключение остановит обмен на всех устройствах. Кабинет останется доступен.</p>
       <div class="settings__toggle-row">
         <label for="sync-toggle" class="settings__toggle-label">
           Синхронизация с мобильным приложением

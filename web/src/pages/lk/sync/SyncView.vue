@@ -37,8 +37,8 @@ onMounted(() => {
           </dd>
         </div>
         <div class="sync__stat">
-          <dt>Последний курсор</dt>
-          <dd>{{ status?.cursor ?? '—' }}</dd>
+          <dt>Последняя ревизия аккаунта</dt>
+          <dd>{{ status?.sync_enabled === false ? 'Обмен выключен' : status?.cursor ?? '—' }}</dd>
         </div>
       </dl>
       <p class="sync__note">

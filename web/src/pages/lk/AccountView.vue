@@ -315,7 +315,7 @@ async function handleDeleteAccount(): Promise<void> {
         </div>
         <div class="account__row">
           <dt>
-            <label for="account-sync-toggle">Синхронизация</label>
+            <label for="account-sync-toggle">Синхронизация на всех устройствах</label>
           </dt>
           <dd class="account__sync">
             <span

@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
@@ -7,9 +8,8 @@ import { syncApi } from '@/api/syncApi'
 import { resetLkFormsForTests } from '@/composables/useLkForms'
 import { resetSyncMeterForTests, useSyncMeter } from '@/composables/useSyncMeter'
 
-const emptyChangesResponse = {
-  data: { notes: [], shopping_lists: [], shopping_list_items: [], reminders: [] },
-  meta: { cursor: 1, has_more: false },
+const syncStatus = {
+  sync_enabled: true, cursor: 1,
 }
 
 /** Фиксированный момент времени — тесты не зависят от реальной даты. */
@@ -34,11 +34,12 @@ async function fireVisibilityChange(state: DocumentVisibilityState): Promise<voi
 
 describe('useLkAutoRefresh', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     resetSyncMeterForTests()
     resetLkFormsForTests()
     vi.spyOn(Date, 'now').mockReturnValue(NOW_MS)
-    vi.mocked(syncApi.fetchChanges).mockResolvedValue(emptyChangesResponse)
+    vi.mocked(syncApi.fetchStatus).mockResolvedValue(syncStatus)
   })
 
   afterEach(() => {
@@ -50,8 +51,8 @@ describe('useLkAutoRefresh', () => {
 
     await fireVisibilityChange('visible')
 
-    expect(syncApi.fetchChanges).toHaveBeenCalledTimes(1)
-    expect(syncApi.fetchChanges).toHaveBeenCalledWith(0)
+    expect(syncApi.fetchStatus).toHaveBeenCalledTimes(1)
+    expect(syncApi.fetchStatus).toHaveBeenCalledWith()
     wrapper.unmount()
   })
 
@@ -60,7 +61,7 @@ describe('useLkAutoRefresh', () => {
 
     await fireVisibilityChange('hidden')
 
-    expect(syncApi.fetchChanges).not.toHaveBeenCalled()
+    expect(syncApi.fetchStatus).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -71,7 +72,7 @@ describe('useLkAutoRefresh', () => {
 
     await fireVisibilityChange('visible')
 
-    expect(syncApi.fetchChanges).not.toHaveBeenCalled()
+    expect(syncApi.fetchStatus).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -82,7 +83,7 @@ describe('useLkAutoRefresh', () => {
 
     await fireVisibilityChange('visible')
 
-    expect(syncApi.fetchChanges).toHaveBeenCalledTimes(1)
+    expect(syncApi.fetchStatus).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
@@ -92,13 +93,13 @@ describe('useLkAutoRefresh', () => {
 
     await fireVisibilityChange('visible')
 
-    expect(syncApi.fetchChanges).not.toHaveBeenCalled()
+    expect(syncApi.fetchStatus).not.toHaveBeenCalled()
   })
 })
 
 vi.mock('@/api/syncApi', () => ({
   syncApi: {
-    fetchChanges: vi.fn(),
+    fetchStatus: vi.fn(),
     fetchConflicts: vi.fn(),
   },
 }))

@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -109,6 +110,7 @@ async function mountDashboard() {
 
 describe('DashboardView', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     resetLkFormsForTests()
     resetSyncMeterForTests()
@@ -353,9 +355,8 @@ describe('DashboardView', () => {
       ])
       vi.mocked(remindersApi.fetchReminders).mockResolvedValue(paginated([]))
       vi.mocked(notesApi.fetchNotes).mockResolvedValue(paginated([], 0))
-      vi.mocked(syncApi.fetchChanges).mockResolvedValue({
-        data: { notes: [], shopping_lists: [], shopping_list_items: [], reminders: [] },
-        meta: { cursor: 2, has_more: false },
+      vi.mocked(syncApi.fetchStatus).mockResolvedValue({
+        sync_enabled: true, cursor: 2,
       })
       const { wrapper } = await mountDashboard()
       await vi.waitFor(() => expect(wrapper.find('.lk-overview-tasks__alarm').exists()).toBe(true))
@@ -446,4 +447,4 @@ vi.mock('@/api/notesApi', () => ({
   },
 }))
 
-vi.mock('@/api/syncApi', () => ({ syncApi: { fetchChanges: vi.fn() } }))
+vi.mock('@/api/syncApi', () => ({ syncApi: { fetchStatus: vi.fn() } }))
