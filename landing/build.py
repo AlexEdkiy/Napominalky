@@ -16,9 +16,12 @@ def build(output, apk, mode='bilingual', ru_url='https://www.napominalky.ru/', e
     locales = {'bilingual': ['ru', 'en'], 'english': ['en'], 'russian': ['ru']}[mode]
     default = 'ru'  # Reciprocal alternates use the same fallback on both domains.
     messages = json.loads((source / 'locales/en.json').read_text())
-    pages = {(locale, page): render_page((source / 'site' / page).read_text(), locale, messages, urls, page, default)
-             for locale in locales for page in ['index.html', 'data.html']}
     release = json.loads((source / 'android-release.json').read_text())
+    pages = {
+        (locale, page): render_page((source / 'site' / page).read_text(), locale, messages,
+                                    urls, page, default, release['filename'])
+        for locale in locales for page in ['index.html', 'data.html']
+    }
     if apk.stat().st_size != release['size']:
         raise ValueError('APK size differs from the verified Android release')
     with apk.open('rb') as handle:

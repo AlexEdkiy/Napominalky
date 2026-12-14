@@ -43,9 +43,15 @@
         <a href="#telegram" style="font-size: 15px; font-weight: 500; color: #4a524e; text-decoration: none; padding: 12px 0;">Telegram</a>
         <a href="#sync" style="font-size: 15px; font-weight: 500; color: #4a524e; text-decoration: none; padding: 12px 0;">Телефон и браузер</a>
       </nav>
-      <div class="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-        <a href="https://lk.napominalky.ru/login" style="display: inline-flex; align-items: center; height: 46px; padding: 0 20px; border-radius: 14px; border: 1.5px solid #d3dad6; color: #147f71; font-size: 15px; font-weight: 700; text-decoration: none; background: #ffffff;">Войти</a>
-        <a href="#start" style="display: inline-flex; align-items: center; height: 46px; padding: 0 20px; border-radius: 14px; background: #147f71; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none;">Начать бесплатно</a>
+      <div class="header-actions">
+        <a href="https://lk.napominalky.ru/login">Войти</a>
+        <a class="header-android" href="/downloads/{{ANDROID_APK}}" download>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="1.5" width="14" height="21" rx="3"/>
+            <path d="M12 6v8m-3.5-3.5L12 14l3.5-3.5M11 18.5h2"/>
+          </svg>
+          Скачать для Android
+        </a>
       </div>
     </div>
   </header>
@@ -441,7 +447,7 @@
           <h2 style="margin: 0; font-size: clamp(32px, 3.8vw, 50px); line-height: 1.08; font-weight: 900; letter-spacing: -0.02em;">Освободите голову для важного</h2>
           <p style="margin: 16px 0 0; font-size: 18px; line-height: 1.55; color: #4a524e;">Остальное запишите в Напоминалки. В Android-приложении можно начать без аккаунта. Войдите, когда захотите синхронизировать записи с веб-кабинетом.</p>
           <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px;">
-            <a href="/downloads/napominalky-1.0.10-54.apk" download style="display: inline-flex; align-items: center; height: 58px; padding: 0 28px; border-radius: 16px; background: #147f71; color: #ffffff; font-size: 17px; font-weight: 700; text-decoration: none;">Скачать для Android</a>
+            <a href="/downloads/{{ANDROID_APK}}" download style="display: inline-flex; align-items: center; height: 58px; padding: 0 28px; border-radius: 16px; background: #147f71; color: #ffffff; font-size: 17px; font-weight: 700; text-decoration: none;">Скачать для Android</a>
             <a href="https://lk.napominalky.ru/login" style="display: inline-flex; align-items: center; height: 58px; padding: 0 28px; border-radius: 16px; border: 1.5px solid #d3dad6; color: #147f71; font-size: 17px; font-weight: 700; text-decoration: none; background: #ffffff;">Войти</a>
           </div>
           <p class="download-meta">Android 7.0 и новее · APK 1.0.10 · 116 МБ</p>

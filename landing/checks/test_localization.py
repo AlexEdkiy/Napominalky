@@ -10,6 +10,7 @@ from localize import Translator, render_page, render_sitemap, validate_urls
 
 SOURCE = Path(__file__).resolve().parents[1]
 MESSAGES = json.loads((SOURCE / 'locales/en.json').read_text())
+ANDROID = json.loads((SOURCE / 'android-release.json').read_text())['filename']
 RU = 'https://www.napominalky.ru/'
 
 
@@ -17,7 +18,7 @@ class LocalizationTests(unittest.TestCase):
     def render(self, locale, page='index.html', mode='bilingual'):
         urls = validate_urls(mode, RU, RU + 'en/' if mode == 'bilingual' else 'https://example.com/')
         return render_page((SOURCE / 'site' / page).read_text(), locale, MESSAGES, urls,
-                           page, 'ru')
+                           page, 'ru', ANDROID)
 
     def test_english_content_and_accessibility_are_prerendered(self):
         html = self.render('en')
@@ -29,6 +30,16 @@ class LocalizationTests(unittest.TestCase):
             self.assertNotIn(text, html)
         self.assertIn('href="/" hreflang="ru"', html)
         self.assertIn('aria-label="English. Switch to Russian"', html)
+
+    def test_android_is_available_in_header_and_start_section(self):
+        for lang, label in [('ru', 'Скачать для Android'), ('en', 'Download for Android')]:
+            html = self.render(lang)
+            header = html.split('<header', 1)[1].split('</header>', 1)[0]
+            start = html.split('id="start"', 1)[1].split('</section>', 1)[0]
+            for section in (header, start):
+                self.assertIn(f'href="/downloads/{ANDROID}" download', section)
+                self.assertIn(label, section)
+            self.assertIn('href="https://lk.napominalky.ru/login"', header)
 
     def test_russian_and_english_canonical_and_shared_assets(self):
         for lang, url in [('ru', RU), ('en', RU + 'en/')]:

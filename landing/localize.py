@@ -90,7 +90,7 @@ def alternate_links(urls, page, default):
     return '\n  '.join(links)
 
 
-def render_page(source, locale, messages, urls, page, default):
+def render_page(source, locale, messages, urls, page, default, android_filename):
     html = source
     if locale == 'en':
         translator = Translator(messages)
@@ -107,6 +107,7 @@ def render_page(source, locale, messages, urls, page, default):
                             f'{attribute}="{escape(page_url(base, page), quote=True)}"')
     html = html.replace('href="/data.html"', f'href="{urlsplit(base).path}data.html"')
     html = html.replace('href="/"', f'href="{urlsplit(base).path}"')
+    html = html.replace('{{ANDROID_APK}}', escape(android_filename, quote=True))
     html = html.replace('<!-- LOCALE_LINKS -->', alternate_links(urls, page, default))
     return html.replace('<!-- LANGUAGE_SWITCH -->', language_link(locale, urls, page))
 
