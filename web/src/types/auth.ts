@@ -10,6 +10,7 @@ export interface User {
   is_super_admin: boolean
   is_active: boolean
   sync_enabled: boolean
+  task_statuses_enabled?: boolean
   created_at: string
   /** Аватар как data-URI картинки (data:image/...;base64,...) или null, если не загружен. */
   avatar: string | null

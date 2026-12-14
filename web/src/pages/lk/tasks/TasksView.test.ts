@@ -1,3 +1,5 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/authStore'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -118,6 +120,7 @@ async function mountTasksViewWithDialog() {
 
 describe('TasksView', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     resetLkFormsForTests()
     vi.mocked(remindersApi.fetchReminders).mockResolvedValue(emptyReminders)
@@ -504,6 +507,32 @@ describe('TasksView', () => {
 
     expect(wrapper.find('.lk-task-row').classes()).toContain('lk-task-row--completed')
     expect((wrapper.find('.lk-task-row__checkbox').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('hides the entire status column and restores the saved manual status without changing tasks', async () => {
+    stubMatchMedia(true)
+    const auth = useAuthStore()
+    const account = {
+      uuid: 'a', name: 'Test', email: 'a@example.com', is_admin: false, is_super_admin: false,
+      is_active: true, sync_enabled: true, created_at: '', avatar: null,
+    }
+    auth.setUser(account)
+    vi.mocked(shoppingListsApi.fetchLists).mockResolvedValue(paginatedLists([
+      makeList({ type: 'tasks', status: 'postponed', status_is_manual: true }),
+    ]))
+    const { wrapper } = await mountTasksView()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Отложена'))
+    auth.setUser({ ...account, task_statuses_enabled: false })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('col')).toHaveLength(4)
+    expect(wrapper.find('.lk-task-row__cell--status').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Отложена')
+    expect(wrapper.find('.lk-task-row__checkbox').exists()).toBe(true)
+    auth.setUser({ ...account, task_statuses_enabled: true })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('Отложена')
+    expect(wrapper.find('.lk-task-row__status-manual').exists()).toBe(true)
+    expect(shoppingListsApi.updateList).not.toHaveBeenCalled()
   })
 
   it('shows an interactive status badge for tasks rows and «—» for goods in the СТАТУС column', async () => {

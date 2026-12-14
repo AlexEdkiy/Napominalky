@@ -14,6 +14,7 @@ import type { ShoppingList, TaskStatus, UpdateShoppingListPayload } from '@/type
 
 interface Props {
   list: ShoppingList
+  showStatuses: boolean
   busy: boolean
   saveFields: (list: ShoppingList, patch: UpdateShoppingListPayload) => Promise<void>
   /**
@@ -140,7 +141,7 @@ function savePatch(patch: UpdateShoppingListPayload): Promise<void> {
 
     <!-- Статусы только у tasks; для goods — прочерк. @click.stop: клик по
          бейджу/меню не должен открывать модалку строки. -->
-    <td class="lk-task-row__cell lk-task-row__cell--status" @click.stop>
+    <td v-if="showStatuses" class="lk-task-row__cell lk-task-row__cell--status" @click.stop>
       <span v-if="list.type === 'tasks'" class="lk-task-row__status">
         <LkStatusBadge :status="list.status" :interactive="!busy" with-auto @select="handleStatusSelect" />
         <span

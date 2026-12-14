@@ -1,4 +1,4 @@
-jest.mock('@/api/settingsApi', () => ({ settingsApi: { updateSyncEnabled: jest.fn() } }))
+jest.mock('@/api/settingsApi', () => ({ settingsApi: { updateSyncEnabled: jest.fn(), updateTaskStatuses: jest.fn() } }))
 import React from 'react'
 import { act, renderHook, cleanup, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -75,4 +75,38 @@ it('waits for the account before enabling local transfer even if the cached prof
   expect(result.current.syncEnabled).toBe(false)
   await act(async () => { resolve(user) })
   await waitFor(() => expect(result.current.syncEnabled).toBe(true))
+})
+
+it('saves task visibility independently of sync and retains the last confirmed choice on failure', async () => {
+  const save = jest.mocked(settingsApi.updateTaskStatuses)
+  save.mockResolvedValueOnce({ ...user, task_statuses_enabled: false })
+  useSettingsStore.setState({ syncEnabled: false })
+  const { result } = await mount()
+  expect(result.current.taskStatusesEnabled).toBe(true)
+  await act(async () => { result.current.toggleTaskStatuses(false) })
+  await waitFor(() => expect(result.current.taskStatusesEnabled).toBe(false))
+  expect(save).toHaveBeenCalledWith(false, 'fixture-token')
+  expect(result.current.syncEnabled).toBe(false)
+  expect(update).not.toHaveBeenCalled()
+  save.mockRejectedValueOnce(new Error('offline'))
+  await act(async () => { result.current.toggleTaskStatuses(true) })
+  await waitFor(() => expect(result.current.statusesError).toBeTruthy())
+  expect(result.current.taskStatusesEnabled).toBe(false)
+  save.mockResolvedValueOnce({ ...user, task_statuses_enabled: true })
+  await act(async () => { result.current.toggleTaskStatuses(true) })
+  await waitFor(() => expect(result.current.taskStatusesEnabled).toBe(true))
+  expect(result.current.statusesError).toBeNull()
+})
+
+it('does not apply the previous account preference to a new session', async () => {
+  const { result } = await mount()
+  jest.mocked(settingsApi.updateTaskStatuses).mockImplementationOnce(async () => {
+    useAuthStore.setState({ token: 'new-token', user: { ...user, uuid: 'b' } })
+    return { ...user, task_statuses_enabled: false }
+  })
+  await act(async () => { result.current.toggleTaskStatuses(false) })
+  await waitFor(() => expect(useAuthStore.getState().token).toBe('new-token'))
+  await waitFor(() => expect(result.current.isSavingStatuses).toBe(false))
+  expect(useAuthStore.getState().user?.uuid).toBe('b')
+  expect(result.current.taskStatusesEnabled).toBe(true)
 })

@@ -8,7 +8,10 @@ import type { Theme } from '@/stores/settingsStore'
 
 const auth = useAuthStore()
 const settings = useSettingsStore()
-const { isSyncLoading, syncError, toggleSync, setTheme, toggleNotifications } = useSettings()
+const {
+  isSyncLoading, syncError, toggleSync, setTheme, toggleNotifications,
+  isSavingStatuses, statusesError, handleTaskStatuses,
+} = useSettings()
 
 const themeOptions: { value: Theme; label: string }[] = [
   { value: 'light', label: 'Светлая' },
@@ -56,6 +59,30 @@ function handleNotificationsToggle(event: Event): void {
           {{ option.label }}
         </label>
       </fieldset>
+    </section>
+
+    <section class="settings__section" aria-labelledby="tasks-heading">
+      <h2 id="tasks-heading" class="settings__section-title">Задачи</h2>
+      <div class="settings__toggle-row">
+        <label for="task-statuses-toggle" class="settings__toggle-label">
+          Показывать статусы задач и пунктов
+        </label>
+        <input
+          id="task-statuses-toggle"
+          type="checkbox"
+          role="switch"
+          class="settings__toggle"
+          :checked="auth.showTaskStatuses"
+          :disabled="isSavingStatuses || auth.user === null"
+          aria-describedby="task-statuses-hint"
+          @change="handleTaskStatuses"
+        />
+      </div>
+      <p id="task-statuses-hint" class="settings__hint">
+        На всех устройствах аккаунта. Если скрыть статусы, галочки останутся, а значения сохранятся.
+      </p>
+      <p v-if="isSavingStatuses" role="status" class="settings__status">Сохранение…</p>
+      <p v-else-if="statusesError" role="alert" class="settings__error">{{ statusesError }}</p>
     </section>
 
     <!-- Синхронизация -->

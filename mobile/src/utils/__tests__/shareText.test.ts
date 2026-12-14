@@ -16,6 +16,9 @@ describe('plain text sharing', () => {
       { name: 'Позвонить', isChecked: false, status: 'postponed' as const, quantity: 1 },
       { name: 'Проверить', isChecked: true, status: 'done' as const, quantity: 1 },
     ]
+    expect(listShareText('План', 'tasks', items, false)).toBe(
+      'План\n\n☐ Разобрать\n☐ Написать\n☐ Позвонить\n☑ Проверить',
+    )
     expect(listShareText('План', 'tasks', items)).toBe(
       'План\n\n☐ Разобрать — Новая\n☐ Написать — В работе\n☐ Позвонить — Отложена\n☑ Проверить — Выполнена',
     )

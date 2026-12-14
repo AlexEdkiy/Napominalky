@@ -28,13 +28,14 @@ import { attributeValuesFromItem, formatDeadlineToken } from '@/utils/itemAttrib
 interface Props {
   item: ShoppingListItem
   listType: ShoppingListType
+  showStatuses?: boolean
   accentColor: string
   accentSoft: string
   expanded: boolean
   tagSuggestions: string[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { showStatuses: true })
 
 const emit = defineEmits<{
   check: [checked: boolean]
@@ -46,7 +47,7 @@ const emit = defineEmits<{
 
 const values = computed(() => attributeValuesFromItem(props.item))
 /** Статусы только у пунктов tasks-списков; у goods их нет вовсе. */
-const showStatus = computed<boolean>(() => props.listType === 'tasks')
+const showStatus = computed<boolean>(() => props.showStatuses && props.listType === 'tasks')
 /**
  * «Выполнен» для зачёркивания/чекбокса: у tasks — по `status === 'done'`
  * (сервер гарантирует эквивалент `is_checked`), у goods — по `is_checked`.

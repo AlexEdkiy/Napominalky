@@ -12,6 +12,7 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
 
   // Getters
+  const showTaskStatuses = computed(() => user.value?.task_statuses_enabled !== false)
   const isAuthenticated = computed(() => token.value !== null)
   const isAdmin = computed(() => user.value?.is_admin ?? false)
   const isSuperAdmin = computed(() => user.value?.is_super_admin ?? false)
@@ -71,6 +72,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     token,
     user,
+    showTaskStatuses,
     isAuthenticated,
     isAdmin,
     isSuperAdmin,

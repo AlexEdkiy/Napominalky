@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import React from 'react'
+import { useAuthStore } from '@/stores/authStore'
 import { Share } from 'react-native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 
@@ -550,4 +551,30 @@ it.each(['tasks', 'goods'] as const)('shares the entire %s list despite an activ
       ? 'Полный список\n\n☑ Сделано — Выполнена\n☐ Осталось — В работе'
       : 'Полный список\n\n☑ Сделано × 2\n☐ Осталось' }, expect.any(Object))
   } finally { share.mockRestore() }
+})
+
+it('restores manual task and item badges without reopening the status picker after a remote toggle', async () => {
+  resetToTasksEmpty()
+  Object.assign(mockListData, { status: 'postponed', statusIsManual: true })
+  mockItems = [Object.assign(makeItem('Черновик', false, 'item-1'), { status: 'in_progress' })]
+  const user = { uuid: 'a', name: null, email: 'a@example.com', is_admin: false, sync_enabled: true, created_at: '' }
+  const screen = await render(<Screen />)
+  try {
+    expect(screen.getByText('Вручную')).toBeTruthy()
+    expect(screen.getByTestId('item-status-badge')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Статус: Отложена'))
+    await waitFor(() => expect(screen.getByText('Статус задачи')).toBeTruthy())
+    await act(async () => { useAuthStore.setState({ user: { ...user, task_statuses_enabled: false } }) })
+    expect(screen.queryByTestId('list-status-row')).toBeNull()
+    expect(screen.queryByTestId('item-status-badge')).toBeNull()
+    expect(screen.getByText('Черновик')).toBeTruthy()
+    await act(async () => { useAuthStore.setState({ user: { ...user, task_statuses_enabled: true } }) })
+    expect(screen.queryByText('Статус задачи')).toBeNull()
+    expect(screen.getByText('Отложена')).toBeTruthy()
+    expect(screen.getByText('Вручную')).toBeTruthy()
+    expect(screen.getByText('В работе')).toBeTruthy()
+  } finally {
+    await act(async () => { useAuthStore.setState({ user: null }) })
+    resetToGoodsEmpty()
+  }
 })

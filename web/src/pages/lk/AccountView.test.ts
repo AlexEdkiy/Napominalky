@@ -27,6 +27,7 @@ vi.mock('@/api/authApi', () => ({
 vi.mock('@/api/settingsApi', () => ({
   settingsApi: {
     toggleSync: vi.fn(),
+    toggleTaskStatuses: vi.fn(),
   },
 }))
 
@@ -88,6 +89,19 @@ describe('AccountView', () => {
     // чтобы не сломать vue-router (он использует new URL()).
     URL.createObjectURL = vi.fn().mockReturnValue('blob:preview')
     URL.revokeObjectURL = vi.fn()
+  })
+
+  it('can show statuses again from the account page without changing sync', async () => {
+    const wrapper = await mountAccountView({ ...user, task_statuses_enabled: false })
+    useAuthStore().setToken('account-token')
+    vi.mocked(settingsApi.toggleTaskStatuses).mockResolvedValue({ ...user, task_statuses_enabled: true })
+    const toggle = wrapper.get<HTMLInputElement>('#account-task-statuses')
+    expect(toggle.element.checked).toBe(false)
+    await toggle.setValue(true)
+    await vi.waitFor(() => expect(toggle.element.checked).toBe(true))
+    expect(settingsApi.toggleTaskStatuses).toHaveBeenCalledWith(true)
+    expect(settingsApi.toggleSync).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('shows the initial circle when the user has no avatar', async () => {
@@ -224,11 +238,11 @@ describe('AccountView', () => {
       const wrapper = await mountAccountView()
       const toggle = wrapper.find('#account-sync-toggle')
       expect((toggle.element as HTMLInputElement).checked).toBe(true)
-      expect(wrapper.find('.account__badge').text()).toBe('включена')
+      expect(wrapper.find('.account__row--sync .account__badge').text()).toBe('включена')
 
       await toggle.setValue(false)
       await vi.waitFor(() =>
-        expect(wrapper.find('.account__badge').text()).toBe('выключена'),
+        expect(wrapper.find('.account__row--sync .account__badge').text()).toBe('выключена'),
       )
 
       expect(settingsApi.toggleSync).toHaveBeenCalledWith(false)
@@ -269,7 +283,7 @@ describe('AccountView', () => {
 
       expect(useAuthStore().user?.sync_enabled).toBe(true)
       expect((toggle.element as HTMLInputElement).checked).toBe(true)
-      expect(wrapper.find('.account__badge').text()).toBe('включена')
+      expect(wrapper.find('.account__row--sync .account__badge').text()).toBe('включена')
     })
   })
 

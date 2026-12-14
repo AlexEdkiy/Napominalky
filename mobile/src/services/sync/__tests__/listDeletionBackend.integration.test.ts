@@ -136,7 +136,7 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
       expect(send).toHaveBeenCalledTimes(1)
       await expect(http('/sync/changes?since=0')).rejects.toThrow('HTTP 403')
       const status = await http<{ data: { sync_enabled: boolean } }>('/sync/status')
-      expect(status.data).toEqual({ sync_enabled: false, cursor: null })
+      expect(status.data).toEqual({ sync_enabled: false, task_statuses_enabled: true, cursor: null })
       await http('/notes', 'POST', { title: 'In the browser', body: 'REST remains open' })
     } finally {
       await toggle(true)
@@ -258,6 +258,36 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
     send.mockClear()
     return list.uuid
   }
+
+  it('MOB-81 keeps the last item status and manual task status across account visibility changes', async () => {
+    const uuid = await create(2, true)
+    const [item, completed] = await repo.listItems(uuid)
+    await repo.setItemStatus(item!.uuid, 'postponed')
+    await repo.setItemStatus(completed!.uuid, 'done')
+    const pending = queued()
+    const cursor = await getLastPulledRevision(fixture.db)
+    const toggle = async (enabled: boolean) => {
+      await http('/settings/task-statuses', 'PATCH', { task_statuses_enabled: enabled })
+      await useAuthStore.getState().rehydrateUser(async () =>
+        (await http<{ data: import('@/types/auth').User }>('/auth/me')).data)
+      expect(useAuthStore.getState().user?.task_statuses_enabled).toBe(enabled)
+    }
+    await toggle(false)
+    try {
+      expect(queued()).toEqual(pending)
+      expect(await getLastPulledRevision(fixture.db)).toBe(cursor)
+      await pushChanges(fixture.db)
+      await pullChanges(fixture.db)
+    } finally {
+      await toggle(true)
+    }
+    expect(await repo.getListByUuid(uuid)).toMatchObject({ status: 'in_progress', statusIsManual: true })
+    expect(await repo.listItems(uuid)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ uuid: item!.uuid, status: 'postponed', isChecked: false }),
+      expect.objectContaining({ uuid: completed!.uuid, status: 'done', isChecked: true }),
+    ]))
+    expect(queued()).toEqual([])
+  }, 30000)
 
   it.each([[23, true, 'tasks'], [23, false, 'tasks'], [501, true, 'tasks'], [23, false, 'goods']] as const)(
     'deletes %i items (manual=%s, type=%s), survives a lost response and reaches another client', async (count, manual, type) => {

@@ -5,6 +5,7 @@ export interface User {
   email: string
   is_admin: boolean
   sync_enabled: boolean
+  task_statuses_enabled?: boolean
   created_at: string
 }
 

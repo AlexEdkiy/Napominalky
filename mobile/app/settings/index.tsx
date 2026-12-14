@@ -28,6 +28,7 @@ export default function SettingsScreen() {
   const {
     theme,
     notificationsEnabled,
+    taskStatusesEnabled, toggleTaskStatuses, canEditStatuses, isSavingStatuses, statusesError,
     syncEnabled,
     setTheme,
     toggleNotifications,
@@ -66,6 +67,24 @@ export default function SettingsScreen() {
           label={t("Тема")}
           right={<Text style={styles.valueText}>{t(THEME_LABELS[theme] ?? '')}</Text>}
           onPress={handleThemePress}
+        />
+      </View>
+
+      <View style={[styles.section, { backgroundColor: colors.surface }]}>
+        <Text style={styles.sectionTitle}>{t("Задачи")}</Text>
+        <SettingRow
+          label={t("Показывать статусы задач и пунктов")}
+          hint={statusesError ?? (!canEditStatuses ? t("Для изменения настройки войдите в аккаунт.")
+            : isSavingStatuses ? t("Обновление...")
+              : t("На всех устройствах аккаунта. Если скрыть статусы, галочки останутся, а значения сохранятся."))}
+          right={
+            <Switch
+              value={taskStatusesEnabled}
+              onValueChange={toggleTaskStatuses}
+              disabled={!canEditStatuses || isSavingStatuses}
+              accessibilityLabel={t("Показывать статусы задач и пунктов")}
+            />
+          }
         />
       </View>
 

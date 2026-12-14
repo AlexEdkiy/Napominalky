@@ -8,6 +8,7 @@ import StatusBadge from '@/components/lists/StatusBadge'
 import type { ShoppingList, ListType } from '@/db/repositories/shoppingListsRepo'
 import { useTheme } from '@/theme'
 import { typography } from '@/theme/typography'
+import { useAuthStore } from '@/stores/authStore'
 import { listStatusLabel } from '@/utils/lists'
 
 interface ListCardProps {
@@ -35,6 +36,7 @@ const ringProgressValue = (checked: number, total: number): number =>
 const ListCard: React.FC<ListCardProps> = ({ list, onPress, nearestDeadline }) => {
   useLanguage()
   const { colors } = useTheme()
+  const showStatuses = useAuthStore((s) => s.user?.task_statuses_enabled !== false)
   const title = list.title.trim().length > 0 ? list.title : t("Без названия")
   const { checkedItemsCount: checked, itemsCount: total } = list
   const cfg = useTypeConfig(list.type)
@@ -66,7 +68,7 @@ const ListCard: React.FC<ListCardProps> = ({ list, onPress, nearestDeadline }) =
           <Text numberOfLines={1} style={[styles.title, { color: colors.textPrimary }]}>
             {title}
           </Text>
-          {list.type === 'tasks' && (
+          {showStatuses && list.type === 'tasks' && (
             <StatusBadge status={list.status} testID="list-status-badge" />
           )}
         </View>
