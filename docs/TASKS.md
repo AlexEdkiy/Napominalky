@@ -1,6 +1,6 @@
 # Реестр задач
 
-> Последнее обновление: 2026-12-14 (OPS-28)
+> Последнее обновление: 2026-12-14 (OPS-29)
 > Стандарт: `/home/vselug/workspace/Napominalky/docs/07-task-management.md`
 
 ## Счётчики
@@ -11,12 +11,12 @@
 | DEV     | 29           | backend-developer         |
 | MBE     | 25           | mobile-backend-developer  |
 | MOB     | 82           | mobile-developer          |
-| WEB     | 77           | web-developer             |
+| WEB     | 78           | web-developer             |
 | TEST    | 19           | test-engineer             |
 | UITEST  | 13           | ux-ui-test-engineer       |
 | REVIEW  | 1            | code-reviewer             |
 | SEC     | 2            | security-auditor          |
-| OPS     | 28           | devops-engineer           |
+| OPS     | 29           | devops-engineer           |
 | DOC     | 61           | technical-writer          |
 
 ## Сводка
@@ -26,7 +26,7 @@
 | Статус | Количество |
 |--------|:----------:|
 | Completed | 210 |
-| In Progress | 2 |
+| In Progress | 3 |
 | Pending | 4 |
 | Blocked | 0 |
 | Cancelled | 0 |
@@ -34,6 +34,13 @@
 ---
 
 ## Feature: Архитектура MVP
+
+### OPS-29 / WEB-78: Публикация Android 1.0.12 (56)
+- **Результат:** [Релиз WEB-78](reviews/ops29-android-publication-2026-12-14.md) подготовлен и проверен на VPS. Для переключения требуется интерактивный sudo.
+- **Исполнитель:** Codex, самопроверка
+- **Статус:** in_progress
+- **Создана:** 2026-12-14
+- **Критерии приёмки:** обе ссылки на обеих языковых версиях сайта отдают APK OPS-28 с проверенной подписью и хешем, версия кабинета не меняется.
 
 ### OPS-28: Тестовая сборка Android 1.0.12 с изменениями MOB-82
 - **Исполнитель:** Codex, самопроверка
