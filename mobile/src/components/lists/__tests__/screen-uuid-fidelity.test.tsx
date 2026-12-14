@@ -320,11 +320,11 @@ describe('Экран [uuid] — goods, с пунктами', () => {
     ]
   })
 
-  it('сегмент-фильтр «Все», «Не выполнено», «Выполнено»', async () => {
+  it('сегмент-фильтр «Все», «Не куплено», «Куплено»', async () => {
     const { getByText } = await render(<Screen />)
     expect(getByText('Все')).toBeTruthy()
-    expect(getByText('Не выполнено')).toBeTruthy()
-    expect(getByText('Выполнено')).toBeTruthy()
+    expect(getByText('Не куплено')).toBeTruthy()
+    expect(getByText('Куплено')).toBeTruthy()
   })
 
   it('фильтр «Все» активен по умолчанию', async () => {
@@ -544,7 +544,7 @@ it.each(['tasks', 'goods'] as const)('shares the entire %s list despite an activ
   const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction })
   try {
     const view = await render(<Screen />)
-    await act(async () => { fireEvent.press(view.getByText('Не выполнено')) })
+    await act(async () => { fireEvent.press(view.getByText(type === 'goods' ? 'Не куплено' : 'Не выполнено')) })
     expect(view.queryByText('Сделано')).toBeNull()
     await act(async () => { fireEvent.press(view.getByLabelText('Поделиться в Telegram')) })
     expect(share).toHaveBeenCalledWith({ message: type === 'tasks'

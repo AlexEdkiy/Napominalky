@@ -150,8 +150,8 @@ export default function HomeScreen(): React.JSX.Element {
                   uuid={reminder.uuid}
                   entity="reminder" favorite={reminder.isFavorite}
                   title={reminder.title}
-                  subtitle={formatRelativeReminder(reminder.remindAt)}
-                  subtitleColor={isReminderUrgent(reminder.remindAt) ? colors.amber : undefined}
+                  subtitle={formatRelativeReminder(reminder.snoozedUntil ?? reminder.remindAt)}
+                  subtitleColor={isReminderUrgent(reminder.snoozedUntil ?? reminder.remindAt) ? colors.amber : undefined}
                   iconName="alarm"
                   iconColor={colors.amber}
                   iconBg={colors.amberBg}

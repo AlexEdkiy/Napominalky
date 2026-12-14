@@ -2,6 +2,7 @@ import { t, getLanguage, type Language } from '@/i18n'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAuthStore } from '@/stores/authStore'
 import { activeDatabaseScope } from '@/db/databaseScope'
+import type { RecurrenceType } from '@/utils/recurrence'
 import { Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import { SchedulableTriggerInputTypes } from 'expo-notifications'
@@ -16,6 +17,7 @@ export interface SchedulableReminder {
   title: string
   notes?: string | null
   remind_at: string
+  recurrence?: RecurrenceType
   snoozed_until?: string | null
 }
 
@@ -164,45 +166,72 @@ const hasNotificationPermission = async (): Promise<boolean> => {
   return status.granted
 }
 
-/** Дата срабатывания: snoozed_until приоритетнее remind_at. */
-const triggerDateIso = (reminder: SchedulableReminder): string =>
-  reminder.snoozed_until ?? reminder.remind_at
+// A DAILY trigger has no start date. Never let it fire before a future first occurrence.
+const nextDailySlot = (start: Date, now: Date): Date => {
+  const next = new Date(now)
+  next.setHours(start.getHours(), start.getMinutes(), 0, 0)
+  if (next <= now) next.setDate(next.getDate() + 1)
+  return next
+}
 
-/**
- * Планирует локальное уведомление на дату срабатывания. Прошедшие даты
- * (<= now) не ставятся в очередь — возвращает null. Перед планированием
- * гарантирует Android-канал и мягко проверяет разрешение (если разрешения
- * нет — не планирует, возвращает null, без исключения). Иначе возвращает
- * identifier запланированного уведомления.
- */
+export const canStartDaily = (start: Date, snooze: Date | null, now: Date): boolean => {
+  const next = nextDailySlot(start, now)
+  return start.getTime() < next.getTime() + 60_000 && (!snooze || snooze <= next)
+}
+
+const PAIR = 'daily+snooze:'
+export const DAILY_START = 'daily-start:'
+
 export const scheduleReminder = async (
   reminder: SchedulableReminder,
 ): Promise<string | null> => {
   if (!notificationsAllowed() || reminder.scope !== activeDatabaseScope()) return null
   const version = preferenceVersion
-  const dateIso = triggerDateIso(reminder)
-  const date = new Date(dateIso)
-  if (date.getTime() <= Date.now()) return null
+  const now = new Date()
+  const start = new Date(reminder.remind_at)
+  if (!Number.isFinite(start.getTime())) return null
+  const snooze = reminder.snoozed_until ? new Date(reminder.snoozed_until) : null
+  const daily = reminder.recurrence === 'daily'
+  const next = nextDailySlot(start, now)
+  const date = snooze && (snooze > now || !daily) ? snooze : start
+  const repeat = daily && canStartDaily(start, snooze, now)
+  if (!repeat && !(date > now)) return null
 
   await ensureAndroidNotificationChannel()
   await ensureReminderNotificationCategory()
   if (!(await hasNotificationPermission()) || !notificationsAllowed() || version !== preferenceVersion || reminder.scope !== activeDatabaseScope()) return null
 
   const data: ReminderNotificationData = { type: 'reminder', uuid: reminder.uuid, scope: reminder.scope }
-  const identifier = await Notifications.scheduleNotificationAsync({
-    content: {
-      title: reminder.title,
-      body: reminder.notes ?? '',
-      data,
-      categoryIdentifier: REMINDER_CATEGORY_ID,
-    },
-    trigger: { type: SchedulableTriggerInputTypes.DATE, date, channelId: DEFAULT_ANDROID_CHANNEL_ID },
+  const content = {
+    title: reminder.title,
+    body: reminder.notes ?? '',
+    data,
+    categoryIdentifier: REMINDER_CATEGORY_ID,
+  }
+  const channelId = DEFAULT_ANDROID_CHANNEL_ID
+  let identifier = await Notifications.scheduleNotificationAsync({
+    content,
+    trigger: repeat
+      ? { type: SchedulableTriggerInputTypes.DAILY, hour: start.getHours(), minute: start.getMinutes(), channelId }
+      : { type: SchedulableTriggerInputTypes.DATE, date, channelId },
   })
+  // Snoozing one occurrence must not shift all subsequent days.
+  if (repeat && snooze && snooze > now && snooze < next) {
+    try {
+      const once = await Notifications.scheduleNotificationAsync({
+        content, trigger: { type: SchedulableTriggerInputTypes.DATE, date: snooze, channelId },
+      })
+      identifier = PAIR + JSON.stringify([identifier, once])
+    } catch (error) {
+      await cancelReminder(identifier)
+      throw error
+    }
+  }
   if (!notificationsAllowed() || version !== preferenceVersion || reminder.scope !== activeDatabaseScope()) {
     await cancelReminder(identifier)
     return null
   }
-  return identifier
+  return daily && !repeat ? DAILY_START + identifier : identifier
 }
 
 /**
@@ -214,7 +243,14 @@ export const cancelReminder = async (
 ): Promise<void> => {
   if (notificationId === null) return
   try {
-    await Notifications.cancelScheduledNotificationAsync(notificationId)
+    if (notificationId.startsWith(DAILY_START)) {
+      await Notifications.cancelScheduledNotificationAsync(notificationId.slice(DAILY_START.length))
+    } else if (notificationId.startsWith(PAIR)) {
+      const ids: string[] = JSON.parse(notificationId.slice(PAIR.length))
+      await Promise.allSettled(ids.map(id => Notifications.cancelScheduledNotificationAsync(id)))
+    } else {
+      await Notifications.cancelScheduledNotificationAsync(notificationId)
+    }
   } catch {
     // id мог уже сработать или быть отменённым — это не ошибка.
   }

@@ -14,6 +14,8 @@ import * as Crypto from 'expo-crypto'
 import { syncApi } from '@/api/syncApi'
 import { createSqliteTestDb } from '@/db/testing/sqlite'
 import type { Database } from '@/db/client'
+import * as Notifications from 'expo-notifications'
+import { RemindersRepository } from '@/db/repositories/remindersRepo'
 import { NotesRepository } from '@/db/repositories/notesRepo'
 import { syncEngine } from '../syncEngine'
 import { getLastPulledRevision, getLastSyncedAt } from '../syncMeta'
@@ -380,5 +382,46 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
       expect(await new ShoppingListsRepository(nextAccount.db).listLists()).toEqual([])
       expect(nextAccount.db.select().from(syncOutbox).all()).toEqual([])
     } finally { session.dispose(); nextAccount.close() }
+  })
+
+  it('MOB-82 sends a daily reminder and replaces the alarm after completion on another phone', async () => {
+    useSettingsStore.setState({ notificationsEnabled: true })
+    const phone = createSqliteTestDb()
+    const first = new RemindersRepository(fixture.db)
+    const second = new RemindersRepository(phone.db)
+    const schedule = jest.mocked(Notifications.scheduleNotificationAsync)
+    schedule.mockImplementation(async () => randomUUID())
+    const cancel = jest.mocked(Notifications.cancelScheduledNotificationAsync)
+    try {
+      const item = await first.createReminder({
+        title: 'Daily test', remindAt: '2020-12-05T07:30:00Z', recurrence: 'daily',
+      })
+      expect(await syncEngine.sync({ force: true })).toMatchObject({ ok: true, pushed: 1 })
+      const payload = send.mock.calls[0]![2][0]!.payload
+      expect(payload).not.toHaveProperty('notification_id')
+      expect(payload).not.toHaveProperty('calendar_event_id')
+      const previous = await first.getReminderByUuid(item.uuid)
+      expect(previous?.notificationId).toBeTruthy()
+      mockDb = phone.db
+      expect(await syncEngine.sync({ force: true })).toMatchObject({ ok: true })
+      const local = await second.getReminderByUuid(item.uuid)
+      expect(local?.notificationId).toBeTruthy()
+      expect(local?.notificationId).not.toBe(previous?.notificationId)
+      await second.completeReminder(item.uuid)
+      expect(await syncEngine.sync({ force: true })).toMatchObject({ ok: true, pushed: 2 })
+      mockDb = fixture.db
+      cancel.mockClear()
+      expect(await syncEngine.sync({ force: true })).toMatchObject({ ok: true })
+      expect(cancel).toHaveBeenCalledWith(previous?.notificationId)
+      expect(await first.getReminderByUuid(item.uuid)).toMatchObject({ isCompleted: true, notificationId: null })
+      const next = (await first.listReminders({ status: 'pending' })).filter(r => r.title === item.title)
+      expect(next).toHaveLength(1)
+      expect(Date.parse(next[0]!.remindAt)).toBeGreaterThan(Date.now())
+      expect(next[0]!.notificationId).toBeTruthy()
+      expect(queued()).toHaveLength(0)
+    } finally {
+      mockDb = fixture.db
+      phone.close()
+    }
   })
 })

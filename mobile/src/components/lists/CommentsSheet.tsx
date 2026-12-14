@@ -1,11 +1,10 @@
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
 import React, { useEffect, useState } from 'react'
 import {
   Alert,
   Animated,
   FlatList,
-  Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -56,26 +55,12 @@ const CommentsSheet: React.FC<CommentsSheetProps> = ({
   const { panHandlers, translateY } = useSheetDragToClose(itemUuid, onClose)
   const { comments, addComment, deleteComment } = useItemComments(itemUuid ?? '', listUuid)
   const [draft, setDraft] = useState('')
-  const [keyboardHeight, setKeyboardHeight] = useState(0)
+  const { frameProps, overlap, visibleHeight, keyboardOpen } = useKeyboardFrame()
   const visible = itemUuid !== null
 
   useEffect(() => {
     if (itemUuid !== null) setDraft('')
   }, [itemUuid])
-
-  // Android: KeyboardAvoidingView behavior=undefined не поднимает контент —
-  // сдвигаем лист вручную на высоту клавиатуры (как в AttributeSheet).
-  useEffect(() => {
-    if (Platform.OS !== 'android') return undefined
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      setKeyboardHeight(e.endCoordinates.height)
-    })
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0))
-    return () => {
-      showSub.remove()
-      hideSub.remove()
-    }
-  }, [])
 
   const trimmed = draft.trim()
   const canSend = trimmed.length > 0
@@ -97,7 +82,7 @@ const CommentsSheet: React.FC<CommentsSheetProps> = ({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View {...frameProps} style={styles.flex}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t("Закрыть шторку")} />
         <Animated.View
           testID="comments-sheet"
@@ -105,8 +90,9 @@ const CommentsSheet: React.FC<CommentsSheetProps> = ({
             styles.sheet,
             {
               backgroundColor: colors.surface,
-              paddingBottom: insets.bottom + 16,
-              marginBottom: keyboardHeight,
+              paddingBottom: keyboardOpen ? 12 : insets.bottom + 16,
+              marginBottom: overlap,
+              ...(keyboardOpen && { maxHeight: Math.max(0, visibleHeight - insets.top - 8) }),
               transform: [{ translateY }],
             },
           ]}
@@ -177,7 +163,7 @@ const CommentsSheet: React.FC<CommentsSheetProps> = ({
             </Pressable>
           </View>
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   )
 }

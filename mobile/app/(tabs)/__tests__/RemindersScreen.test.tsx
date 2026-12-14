@@ -31,6 +31,7 @@ jest.mock('@/theme', () => ({
   useTheme: () => ({ colors: require('@/theme/colors').lightColors }),
 }))
 
+const mockSnooze = jest.fn()
 const mockCompleteMutate = jest.fn()
 let mockReminders: Array<Record<string, unknown>> = []
 
@@ -38,6 +39,7 @@ jest.mock('@/hooks/useReminders', () => ({
   useReminders: () => ({
     reminders: mockReminders,
     isLoading: false,
+    snoozeReminder: { mutate: mockSnooze, isPending: false },
     completeReminder: { mutate: mockCompleteMutate },
   }),
 }))
@@ -180,27 +182,28 @@ describe('RemindersScreen — сегмент «Просроченные»', () =
       .toHaveStyle({ backgroundColor: lightColors.dangerSoftBg })
   })
 
-  it('галочка показывает Alert «Закрыть напоминание?», мутация НЕ вызвана до подтверждения', async () => {
+  it('галочка показывает Alert «Подтверждаете выполнение?», мутация НЕ вызвана до подтверждения', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert')
     const { getByLabelText } = await render(<RemindersScreen />)
     fireEvent.press(getByLabelText('Выполнить: Оплатить счёт'))
     expect(alertSpy).toHaveBeenCalledWith(
-      'Закрыть напоминание?',
+      'Подтверждаете выполнение?',
       undefined,
       expect.any(Array),
+      { cancelable: true },
     )
     expect(mockCompleteMutate).not.toHaveBeenCalled()
     const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[]
-    expect(buttons.map((b) => b.text)).toEqual(['Отмена', 'Закрыть'])
+    expect(buttons.map((b) => b.text)).toEqual(['Отложить', 'Подтверждаю'])
     alertSpy.mockRestore()
   })
 
-  it('по кнопке «Закрыть» в Alert вызывается completeReminder.mutate(uuid)', async () => {
+  it('по кнопке «Подтверждаю» в Alert вызывается completeReminder.mutate(uuid)', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert')
     const { getByLabelText } = await render(<RemindersScreen />)
     fireEvent.press(getByLabelText('Выполнить: Оплатить счёт'))
     const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[]
-    buttons.find((b) => b.text === 'Закрыть')?.onPress?.()
+    buttons.find((b) => b.text === 'Подтверждаю')?.onPress?.()
     expect(mockCompleteMutate).toHaveBeenCalledWith('r-overdue')
     alertSpy.mockRestore()
   })
@@ -210,7 +213,9 @@ describe('RemindersScreen — сегмент «Просроченные»', () =
     const { getByLabelText } = await render(<RemindersScreen />)
     fireEvent.press(getByLabelText('Выполнить: Оплатить счёт'))
     const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[]
-    const cancel = buttons.find((b) => b.text === 'Отмена')
+    buttons.find((b) => b.text === 'Отложить')?.onPress?.()
+    const choices = alertSpy.mock.calls[1]?.[2] as AlertButton[]
+    const cancel = choices.find((b) => b.text === 'Отмена')
     expect(cancel?.style).toBe('cancel')
     cancel?.onPress?.()
     expect(mockCompleteMutate).not.toHaveBeenCalled()

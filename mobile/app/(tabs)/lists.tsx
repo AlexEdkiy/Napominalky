@@ -1,3 +1,4 @@
+import { favoritesFirst } from '@/utils/favorites'
 import { t, useLanguage } from '@/i18n'
 import React, { useState } from 'react'
 import {
@@ -67,7 +68,7 @@ export default function ListsScreen(): React.JSX.Element {
     tasks: tasksCount,
   }
 
-  const filtered = filterByTitle(filterLists(lists, activeTab), search)
+  const filtered = favoritesFirst(filterByTitle(filterLists(lists, activeTab), search))
 
   const handleOpen = (uuid: string): void => {
     router.push(`/lists/${uuid}`)

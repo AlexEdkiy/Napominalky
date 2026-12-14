@@ -5,11 +5,9 @@
  */
 jest.mock('@/db/client', () => ({ db: {} }))
 
-import fs from 'node:fs'
-import path from 'node:path'
 
 import React from 'react'
-import { Platform, StyleSheet } from 'react-native'
+import { Keyboard, StyleSheet } from 'react-native'
 import { render, fireEvent, act } from '@testing-library/react-native'
 
 // ---- Моки ---------------------------------------------------------------
@@ -253,14 +251,17 @@ describe('Экран «Новая задача» — соответствие м
       expect(merged.flex).toBeUndefined()
     })
 
-    // Контроль исходного кода: на transparentModal (Android окно не resize'ится)
-    // KeyboardAvoidingView не поднимает лист — используем ручной слушатель клавиатуры
-    // и поднимаем шторку через marginBottom = keyboardHeight, чтобы кнопка «Создать»
-    // не уходила под клавиатуру.
-    it('исходник поднимает шторку вручную по высоте клавиатуры (Keyboard listener + marginBottom)', () => {
-      const source = fs.readFileSync(path.resolve(__dirname, '../../../../app/lists/new.tsx'), 'utf-8')
-      expect(source).toMatch(/Keyboard\.addListener\('keyboardDidShow'/)
-      expect(source).toMatch(/marginBottom: keyboardHeight/)
+    it('держит создание вне прокрутки и оставляет зазор над клавиатурой', async () => {
+      const spy = jest.spyOn(Keyboard, 'addListener')
+      try {
+        const view = await render(<NewListScreen />)
+        const show = spy.mock.calls.find(([event]) => event === 'keyboardDidShow')?.[1]
+        expect(show).toBeDefined()
+        await act(async () => { show?.({ endCoordinates: { height: 320 } } as never) })
+        const sheet = view.getByTestId('new-list-sheet')
+        expect(sheet).toHaveStyle({ marginBottom: 320, paddingBottom: 16 })
+        expect(view.getByTestId('new-list-scroll')).not.toContainElement(view.getByLabelText('Создать задачу'))
+      } finally { spy.mockRestore() }
     })
   })
 })

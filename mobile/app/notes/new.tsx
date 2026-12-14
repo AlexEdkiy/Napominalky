@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native'
+import { View, StyleSheet } from 'react-native'
 import { router } from 'expo-router'
 
 import NoteForm, { type NoteFormValues } from '@/components/notes/NoteForm'
@@ -40,23 +40,17 @@ export default function NewNoteScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.container, { backgroundColor: colors.screenBg }]}
-    >
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <NoteForm
-          mode="new"
-          onAutoSave={handleAutoSave}
-          onSave={handleSave}
-          onBack={() => router.back()}
-        />
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <View style={[styles.container, { backgroundColor: colors.screenBg }]}>
+      <NoteForm
+        mode="new"
+        onAutoSave={handleAutoSave}
+        onSave={handleSave}
+        onBack={() => router.back()}
+      />
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { flexGrow: 1 },
 })

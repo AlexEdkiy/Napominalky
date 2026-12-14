@@ -2,7 +2,7 @@ jest.mock('@/db/client', () => ({ db: {} }))
 
 import React from 'react'
 import { Share } from 'react-native'
-import { render, fireEvent, act } from '@testing-library/react-native'
+import { render, fireEvent, act, within } from '@testing-library/react-native'
 
 import NoteForm from '../NoteForm'
 
@@ -180,4 +180,17 @@ it('shares the current note draft without implicitly saving it', async () => {
     expect(share).toHaveBeenCalledWith({ message: 'Новый заголовок\n\nНовый текст\nСтрока 2' }, expect.any(Object))
     expect(save).not.toHaveBeenCalled()
   } finally { share.mockRestore() }
+})
+
+it('keeps long note text scrollable within the shortened viewport above Create', async () => {
+  const view = await render(<NoteForm mode="new" onAutoSave={jest.fn()} />)
+  const scroll = view.getByTestId('note-scroll')
+  const body = view.getByLabelText('Текст заметки')
+  await fireEvent(body, 'focus')
+  await fireEvent(scroll, 'layout', { nativeEvent: { layout: { height: 220 } } })
+  await fireEvent.changeText(body, 'Строка\n'.repeat(100))
+  expect(body.props.scrollEnabled).toBe(true)
+  expect(body).toHaveStyle({ maxHeight: 200 })
+  expect(within(scroll).queryByLabelText('Создать заметку')).toBeNull()
+  expect(view.getByLabelText('Создать заметку')).toBeTruthy()
 })

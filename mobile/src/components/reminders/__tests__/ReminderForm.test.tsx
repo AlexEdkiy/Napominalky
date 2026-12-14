@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import React from 'react'
-import { Alert } from 'react-native'
-import { act, fireEvent, render } from '@testing-library/react-native'
+import { Alert, Keyboard, Text } from 'react-native'
+import { act, fireEvent, render, within } from '@testing-library/react-native'
 
 import ReminderForm from '@/components/reminders/ReminderForm'
 import { lightColors } from '@/theme/colors'
@@ -643,4 +643,29 @@ describe('ReminderForm — статус «В календаре» вместо �
     expect(getByLabelText('Добавить в календарь')).toBeTruthy()
     expect(queryByTestId('calendar-exported-badge')).toBeNull()
   })
+})
+
+it('keeps reminder actions outside the scrolling fields for a two-line notification', async () => {
+  const back = jest.fn()
+  const view = await render(<ReminderForm
+    initialValues={{ title: 'Первая строка\nВторая строка', notes: '', remindAt: BASE.toISOString(),
+      recurrence: 'daily', exportToCalendar: false, exportedToCalendar: false }}
+    footer={<Text>Выполнить</Text>} onBack={back} onSubmit={jest.fn()}
+  />)
+  expect(view.getByLabelText('Заголовок напоминания').props.multiline).toBe(true)
+  expect(view.getByText('Выполнить')).toBeTruthy()
+  expect(within(view.getByTestId('reminder-scroll')).queryByText('Выполнить')).toBeNull()
+  await fireEvent.press(view.getByText('Отмена'))
+  expect(back).toHaveBeenCalledTimes(1)
+})
+
+it('allows creation with the keyboard up and keeps Create outside the scroll view', async () => {
+  jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenY: 430, height: 370, screenX: 0, width: 360 })
+  const save = jest.fn()
+  const view = await render(<ReminderForm onSubmit={save} />)
+  await fireEvent.changeText(view.getByLabelText('Заголовок напоминания'), 'Дело')
+  await fireEvent.press(view.getByLabelText('Через час'))
+  expect(within(view.getByTestId('reminder-scroll')).queryByLabelText('Создать')).toBeNull()
+  await fireEvent.press(view.getByLabelText('Создать'))
+  expect(save).toHaveBeenCalledTimes(1)
 })

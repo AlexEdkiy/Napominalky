@@ -3,22 +3,25 @@
  * - при включённом чекбоксе «Добавить в календарь» экспорт выполняется ТОЛЬКО
  *   после успешного сохранения (onSuccess мутации), с показом Alert о
  *   результате; навигации после сохранения нет;
- * - кнопка «Выполнить» показывает Alert «Закрыть напоминание?», мутация —
- *   только по кнопке «Закрыть»;
- * - кнопки «Отложить» и SnoozeSheet на экране больше НЕТ.
+ * - кнопка «Выполнить» показывает Alert «Подтверждаете выполнение?», мутация —
+ *   только по кнопке «Подтверждаю»;
+ * - откладывание доступно прямо из формы.
  */
 import React from 'react'
 import { Alert, type AlertButton } from 'react-native'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 const mockBack = jest.fn()
+const mockCanGoBack = jest.fn(() => true)
+const mockReplace = jest.fn()
 
 jest.mock('expo-router', () => ({
-  router: { back: (...args: unknown[]) => mockBack(...args), push: jest.fn() },
+  router: { canGoBack: () => mockCanGoBack(), replace: (path: string) => mockReplace(path), back: (...args: unknown[]) => mockBack(...args), push: jest.fn() },
   useLocalSearchParams: () => ({ uuid: 'rem-1' }),
 }))
 
 const mockUpdate = jest.fn()
+const mockSnooze = jest.fn()
 const mockComplete = jest.fn()
 const mockSetCalendarEventId = jest.fn()
 
@@ -40,6 +43,7 @@ jest.mock('@/hooks/useReminders', () => ({
   useReminders: () => ({
     updateReminder: { mutate: mockUpdate, isPending: false },
     deleteReminder: { mutate: jest.fn(), isPending: false },
+    snoozeReminder: { mutate: mockSnooze, isPending: false },
     completeReminder: { mutate: mockComplete, isPending: false },
     setCalendarEventId: { mutate: mockSetCalendarEventId, isPending: false },
   }),
@@ -91,10 +95,12 @@ jest.mock('@/components/reminders/ReminderForm', () => {
     default: ({
       initialValues,
       onSubmit,
+      onBack,
       footer,
     }: {
       initialValues?: MockFormValues
       onSubmit: (values: MockFormValues) => void
+      onBack: () => void
       footer?: React.ReactNode
     }) => {
       capturedInitialValues.current = initialValues ?? null
@@ -103,6 +109,7 @@ jest.mock('@/components/reminders/ReminderForm', () => {
           <Pressable accessibilityLabel="Сохранить" onPress={() => onSubmit({ ...mockFormValues })}>
             <Text>Сохранить</Text>
           </Pressable>
+          <Pressable accessibilityLabel="Назад" onPress={onBack}><Text>Назад</Text></Pressable>
           {footer}
         </View>
       )
@@ -262,26 +269,27 @@ describe('ReminderDetailScreen — «Выполнить» с подтвержд�
     jest.restoreAllMocks()
   })
 
-  it('нажатие «Выполнить» показывает Alert «Закрыть напоминание?» без мутации', async () => {
+  it('нажатие «Выполнить» показывает Alert «Подтверждаете выполнение?» без мутации', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert')
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     fireEvent.press(getByLabelText('Выполнить'))
     expect(alertSpy).toHaveBeenCalledWith(
-      'Закрыть напоминание?',
+      'Подтверждаете выполнение?',
       undefined,
       expect.any(Array),
+      { cancelable: true },
     )
     expect(mockComplete).not.toHaveBeenCalled()
     const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[]
-    expect(buttons.map((b) => b.text)).toEqual(['Отмена', 'Закрыть'])
+    expect(buttons.map((b) => b.text)).toEqual(['Отложить', 'Подтверждаю'])
   })
 
-  it('по кнопке «Закрыть» вызывается completeReminder.mutate(uuid)', async () => {
+  it('по кнопке «Подтверждаю» вызывается completeReminder.mutate(uuid)', async () => {
     const alertSpy = jest.spyOn(Alert, 'alert')
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     fireEvent.press(getByLabelText('Выполнить'))
     const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[]
-    buttons.find((b) => b.text === 'Закрыть')?.onPress?.()
+    buttons.find((b) => b.text === 'Подтверждаю')?.onPress?.()
     expect(mockComplete).toHaveBeenCalledWith('rem-1', { onSuccess: expect.any(Function) })
   })
 
@@ -290,18 +298,30 @@ describe('ReminderDetailScreen — «Выполнить» с подтвержд�
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     fireEvent.press(getByLabelText('Выполнить'))
     const buttons = alertSpy.mock.calls[0]?.[2] as AlertButton[]
-    const cancel = buttons.find((b) => b.text === 'Отмена')
+    buttons.find((b) => b.text === 'Отложить')?.onPress?.()
+    const choices = alertSpy.mock.calls[1]?.[2] as AlertButton[]
+    const cancel = choices.find((b) => b.text === 'Отмена')
     expect(cancel?.style).toBe('cancel')
     cancel?.onPress?.()
     expect(mockComplete).not.toHaveBeenCalled()
   })
 })
 
-describe('ReminderDetailScreen — кнопки «Отложить» больше нет', () => {
-  it('на экране нет «Отложить» и SnoozeSheet, «Выполнить» осталась', async () => {
-    const { getByLabelText, queryByText, queryByTestId } = await render(<ReminderDetailScreen />)
-    expect(getByLabelText('Выполнить')).toBeTruthy()
-    expect(queryByText('Отложить')).toBeNull()
-    expect(queryByTestId('snooze-sheet')).toBeNull()
-  })
+it('позволяет отложить прямо с экрана напоминания', async () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  const view = await render(<ReminderDetailScreen />)
+  await fireEvent.press(view.getByLabelText('Отложить'))
+  const options = alertSpy.mock.calls[0]?.[2] as AlertButton[]
+  options.find(b => b.text === 'На 10 минут')?.onPress?.()
+  expect(mockSnooze).toHaveBeenCalledWith(
+    { uuid: 'rem-1', snoozedUntil: expect.any(String) }, { onSuccess: expect.any(Function) },
+  )
+  alertSpy.mockRestore()
+})
+
+it('returns from a cold notification to reminders when the stack has no previous screen', async () => {
+  mockCanGoBack.mockReturnValueOnce(false)
+  const view = await render(<ReminderDetailScreen />)
+  await fireEvent.press(view.getByLabelText('Назад'))
+  expect(mockReplace).toHaveBeenCalledWith('/reminders-tab')
 })

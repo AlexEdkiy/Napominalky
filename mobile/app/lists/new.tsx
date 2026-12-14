@@ -1,13 +1,12 @@
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import {
-  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native'
 import { router, Stack } from 'expo-router'
@@ -48,29 +47,12 @@ export default function NewListScreen() {
   useLanguage()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const { height: screenHeight } = useWindowDimensions()
+  const { frameProps, overlap, visibleHeight, keyboardOpen } = useKeyboardFrame()
   const { createList } = useShoppingLists()
   const [title, setTitle] = useState('')
   const [listType, setListType] = useState<ListType>('goods')
-  const [keyboardHeight, setKeyboardHeight] = useState(0)
 
   const accentColor = listType === 'tasks' ? colors.amber : colors.accent
-
-  // Экран — transparentModal (react-navigation): на Android окно не resize'ится
-  // под клавиатуру, поэтому KeyboardAvoidingView не поднимает лист и кнопка
-  // «Создать задачу» уходит под клавиатуру. Поднимаем шторку вручную на высоту
-  // клавиатуры (обе платформы) — весь контент (поле + карточки + кнопка) остаётся
-  // над клавиатурой.
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', (e) => {
-      setKeyboardHeight(e.endCoordinates.height)
-    })
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0))
-    return () => {
-      show.remove()
-      hide.remove()
-    }
-  }, [])
 
   const handleCreate = (): void => {
     const trimmed = title.trim()
@@ -82,7 +64,7 @@ export default function NewListScreen() {
   }
 
   return (
-    <View style={styles.overlay}>
+    <View {...frameProps} style={styles.overlay}>
       <Stack.Screen
         options={{ presentation: 'transparentModal', animation: 'slide_from_bottom', headerShown: false }}
       />
@@ -99,12 +81,9 @@ export default function NewListScreen() {
           {
             backgroundColor: colors.screenBg,
             marginTop: insets.top + MIN_TOP_GAP,
-            marginBottom: keyboardHeight,
-            // Высота в пикселях с учётом верхнего зазора и клавиатуры: лист
-            // помещается между статусбаром и клавиатурой, верх не срезается,
-            // а при длинном контенте ScrollView прокручивается.
-            maxHeight: screenHeight - (insets.top + MIN_TOP_GAP) - keyboardHeight,
-            paddingBottom: keyboardHeight > 0 ? 16 : insets.bottom + 16,
+            marginBottom: overlap,
+            maxHeight: Math.max(0, visibleHeight - insets.top - MIN_TOP_GAP),
+            paddingBottom: keyboardOpen ? 16 : insets.bottom + 16,
           },
         ]}
       >
@@ -113,91 +92,90 @@ export default function NewListScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
-            <View style={styles.handleWrap}>
-              <View style={[styles.handle, { backgroundColor: colors.borderInput }]} />
-            </View>
-            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{t("Новая задача")}</Text>
-            <View style={styles.fieldBlock}>
-              <TextInput
-                accessibilityLabel={t("Название задачи")}
-                placeholder={t("Название задачи")}
-                placeholderTextColor={colors.textTertiary}
-                value={title}
-                onChangeText={setTitle}
-                style={[
-                  styles.titleInput,
-                  {
-                    color: colors.textPrimary,
-                    backgroundColor: colors.surface,
-                    borderColor: colors.borderInput,
-                  },
-                ]}
-              />
-            </View>
+          <View style={styles.handleWrap}>
+            <View style={[styles.handle, { backgroundColor: colors.borderInput }]} />
+          </View>
+          <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{t("Новая задача")}</Text>
+          <View style={styles.fieldBlock}>
+            <TextInput
+              accessibilityLabel={t("Название задачи")}
+              placeholder={t("Название задачи")}
+              placeholderTextColor={colors.textTertiary}
+              value={title}
+              onChangeText={setTitle}
+              style={[
+                styles.titleInput,
+                {
+                  color: colors.textPrimary,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderInput,
+                },
+              ]}
+            />
+          </View>
 
-            <View style={styles.fieldBlock}>
-              <Text style={[styles.fieldLabel, { color: colors.textTertiary }]}>{t("ВИД ЗАДАЧИ")}</Text>
-              <View style={styles.typeCards}>
-                {TYPE_OPTIONS.map((opt) => {
-                  const isActive = opt.value === listType
-                  const optAccent = opt.value === 'tasks' ? colors.amber : colors.accent
-                  const optBg = opt.value === 'tasks' ? colors.amberBg : colors.accentSoftBg
+          <View style={styles.fieldBlock}>
+            <Text style={[styles.fieldLabel, { color: colors.textTertiary }]}>{t("ВИД ЗАДАЧИ")}</Text>
+            <View style={styles.typeCards}>
+              {TYPE_OPTIONS.map((opt) => {
+                const isActive = opt.value === listType
+                const optAccent = opt.value === 'tasks' ? colors.amber : colors.accent
+                const optBg = opt.value === 'tasks' ? colors.amberBg : colors.accentSoftBg
 
-                  return (
-                    <Pressable
-                      key={opt.value}
-                      onPress={() => setListType(opt.value)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: isActive }}
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => setListType(opt.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isActive }}
+                    style={[
+                      styles.typeCard,
+                      {
+                        backgroundColor: isActive ? optBg : colors.surface,
+                        borderColor: isActive ? optAccent : colors.borderInput,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.typeIconWrap, { backgroundColor: optBg }]}>
+                      <Ionicons name={opt.icon} size={24} color={optAccent} />
+                    </View>
+                    <View style={styles.typeInfo}>
+                      <Text style={[styles.typeLabel, { color: colors.textPrimary }]}>
+                        {t(opt.label)}
+                      </Text>
+                      <Text style={[styles.typeDesc, { color: colors.textSecondary }]}>
+                        {t(opt.description)}
+                      </Text>
+                    </View>
+                    <View
                       style={[
-                        styles.typeCard,
-                        {
-                          backgroundColor: isActive ? optBg : colors.surface,
-                          borderColor: isActive ? optAccent : colors.borderInput,
-                        },
+                        styles.radioOuter,
+                        { borderColor: isActive ? optAccent : colors.textTertiary },
                       ]}
                     >
-                      <View style={[styles.typeIconWrap, { backgroundColor: optBg }]}>
-                        <Ionicons name={opt.icon} size={24} color={optAccent} />
-                      </View>
-                      <View style={styles.typeInfo}>
-                        <Text style={[styles.typeLabel, { color: colors.textPrimary }]}>
-                          {t(opt.label)}
-                        </Text>
-                        <Text style={[styles.typeDesc, { color: colors.textSecondary }]}>
-                          {t(opt.description)}
-                        </Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.radioOuter,
-                          { borderColor: isActive ? optAccent : colors.textTertiary },
-                        ]}
-                      >
-                        {isActive && (
-                          <View style={[styles.radioDot, { backgroundColor: optAccent }]} />
-                        )}
-                      </View>
-                    </Pressable>
-                  )
-                })}
-              </View>
+                      {isActive && (
+                        <View style={[styles.radioDot, { backgroundColor: optAccent }]} />
+                      )}
+                    </View>
+                  </Pressable>
+                )
+              })}
             </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("Создать задачу")}
-              onPress={handleCreate}
-              disabled={title.trim().length === 0 || createList.isPending}
-              style={({ pressed }) => [
-                styles.createBtn,
-                { backgroundColor: title.trim().length > 0 ? accentColor : colors.textFaint },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.createBtnLabel}>{t("Создать задачу")}</Text>
-            </Pressable>
-          </ScrollView>
+          </View>
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("Создать задачу")}
+          onPress={handleCreate}
+          disabled={title.trim().length === 0 || createList.isPending}
+          style={({ pressed }) => [
+            styles.createBtn,
+            { backgroundColor: title.trim().length > 0 ? accentColor : colors.textFaint },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.createBtnLabel}>{t("Создать задачу")}</Text>
+        </Pressable>
       </View>
     </View>
   )
@@ -218,7 +196,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
   },
-  content: { padding: 20, paddingTop: 8, gap: 24 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14, gap: 16 },
   handleWrap: { alignItems: 'center', paddingBottom: 8 },
   handle: { width: 42, height: 5, borderRadius: 3 },
   sheetTitle: { ...typography.cardTitle, fontSize: 21, fontWeight: '700' },
@@ -261,6 +239,7 @@ const styles = StyleSheet.create({
   },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   createBtn: {
+    marginHorizontal: 20,
     height: 52,
     borderRadius: 14,
     alignItems: 'center',

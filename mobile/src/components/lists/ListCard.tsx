@@ -1,3 +1,4 @@
+import FavoriteButton from '@/components/ui/FavoriteButton'
 import { t, useLanguage } from '@/i18n'
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -43,48 +44,49 @@ const ListCard: React.FC<ListCardProps> = ({ list, onPress, nearestDeadline }) =
 
   return (
     <View style={[styles.outer, { backgroundColor: colors.surface }]}>
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={() => onPress(list.uuid)}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: colors.surface },
-        pressed && styles.pressed,
-      ]}
-    >
-      <ProgressRing
-        progress={ringProgressValue(checked, total)}
-        size={40}
-        strokeWidth={3}
-        color={cfg.iconColor}
-        trackColor={colors.borderSubtle}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={() => onPress(list.uuid)}
+        style={({ pressed }) => [
+          styles.card,
+          { backgroundColor: colors.surface },
+          pressed && styles.pressed,
+        ]}
       >
-        <Ionicons name={cfg.icon} size={16} color={cfg.iconColor} />
-      </ProgressRing>
-      <View style={styles.info}>
-        {/* Бейдж статуса — ТОЛЬКО для задач (tasks); goods — без статусов */}
-        <View style={styles.titleRow}>
-          <Text numberOfLines={1} style={[styles.title, { color: colors.textPrimary }]}>
-            {title}
+        <ProgressRing
+          progress={ringProgressValue(checked, total)}
+          size={40}
+          strokeWidth={3}
+          color={cfg.iconColor}
+          trackColor={colors.borderSubtle}
+        >
+          <Ionicons name={cfg.icon} size={16} color={cfg.iconColor} />
+        </ProgressRing>
+        <View style={styles.info}>
+          {/* Бейдж статуса — ТОЛЬКО для задач (tasks); goods — без статусов */}
+          <View style={styles.titleRow}>
+            <Text numberOfLines={1} style={[styles.title, { color: colors.textPrimary }]}>
+              {title}
+            </Text>
+            {showStatuses && list.type === 'tasks' && (
+              <StatusBadge status={list.status} testID="list-status-badge" />
+            )}
+          </View>
+          <Text style={[styles.counter, { color: colors.textSecondary }]}>
+            {listStatusLabel(list)}
           </Text>
-          {showStatuses && list.type === 'tasks' && (
-            <StatusBadge status={list.status} testID="list-status-badge" />
+          {nearestDeadline != null && (
+            <View style={[styles.deadlineChip, { backgroundColor: colors.amberBg }]}>
+              <Ionicons name="calendar-outline" size={11} color={colors.amber} />
+              <Text style={[styles.deadlineText, { color: colors.amber }]}>
+                {nearestDeadline}
+              </Text>
+            </View>
           )}
         </View>
-        <Text style={[styles.counter, { color: colors.textSecondary }]}>
-          {listStatusLabel(list)}
-        </Text>
-        {nearestDeadline != null && (
-          <View style={[styles.deadlineChip, { backgroundColor: colors.amberBg }]}>
-            <Ionicons name="calendar-outline" size={11} color={colors.amber} />
-            <Text style={[styles.deadlineText, { color: colors.amber }]}>
-              {nearestDeadline}
-            </Text>
-          </View>
-        )}
-      </View>
-    </Pressable>
+      </Pressable>
+      <FavoriteButton entity="shopping_list" uuid={list.uuid} title={title} favorite={list.isFavorite} />
     </View>
   )
 }

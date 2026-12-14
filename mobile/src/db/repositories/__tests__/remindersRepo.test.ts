@@ -143,7 +143,7 @@ describe('RemindersRepository.completeReminder', () => {
     const inserts: InsertCall[] = []
     const repo = new RemindersRepository(
       createFakeDb(inserts, [
-        reminderRow({ recurrence: 'daily', remindAt: '2026-06-04T10:00:00.000Z' }),
+        reminderRow({ recurrence: 'daily', remindAt: '2099-06-04T10:00:00.000Z' }),
       ]) as never,
     )
 
@@ -153,7 +153,7 @@ describe('RemindersRepository.completeReminder', () => {
     const domain = inserts.find(
       (call) => (call.values as Record<string, unknown>).recurrence === 'daily',
     )?.values as Record<string, unknown>
-    expect(domain.remindAt).toBe('2026-06-05T10:00:00.000Z')
+    expect(domain.remindAt).toBe('2099-06-05T10:00:00.000Z')
     expect(domain.isCompleted).toBe(0)
   })
 })
