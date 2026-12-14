@@ -8,6 +8,9 @@ import AuthPasswordField from '@/components/auth/AuthPasswordField.vue'
 import { useAuthStore } from '@/stores/authStore'
 import type { ValidationErrorResponse } from '@/types/api'
 import type { LoginPayload } from '@/types/auth'
+import { useAuthLocale } from '@/components/auth/useAuthLocale'
+
+const { t, link, serverText, validation } = useAuthLocale()
 
 /** Ключ localStorage для запоминания последнего введённого email (пароль никогда не сохраняется). */
 const LAST_EMAIL_STORAGE_KEY = 'lk_last_email'
@@ -55,11 +58,11 @@ async function handleSubmit(): Promise<void> {
 
 function handleError(error: unknown): void {
   if (isAxiosError<ValidationErrorResponse>(error) && error.response?.status === 422) {
-    errors.value = error.response.data.errors
+    errors.value = validation(error.response.data.errors)
     return
   }
   if (isAxiosError(error) && error.response?.status === 401) {
-    generalError.value = 'Неверный email или пароль.'
+    generalError.value = t('Неверный email или пароль.')
     return
   }
   // 403 — аккаунт заблокирован (is_active=false), показываем message из ответа
@@ -68,15 +71,15 @@ function handleError(error: unknown): void {
     const msg = typeof body.message === 'string' && body.message.length > 0
       ? body.message
       : 'Ваш аккаунт отключён. Обратитесь к администратору.'
-    generalError.value = msg
+    generalError.value = serverText(msg, 'Your account is disabled. Contact the administrator.')
     return
   }
-  generalError.value = 'Не удалось войти. Попробуйте позже.'
+  generalError.value = t('Не удалось войти. Попробуйте позже.')
 }
 </script>
 
 <template>
-  <AuthCard title="Вход">
+  <AuthCard :title="t('Вход')">
     <form class="auth-form" novalidate @submit.prevent="handleSubmit">
       <p v-if="generalError" role="alert" class="auth-alert">{{ generalError }}</p>
 
@@ -89,7 +92,7 @@ function handleError(error: unknown): void {
       <AuthPasswordField
         id="password"
         v-model="form.password"
-        label="Пароль"
+        :label="t('Пароль')"
         autocomplete="current-password"
         :error="errors.password?.[0] ?? null"
       />
@@ -97,20 +100,20 @@ function handleError(error: unknown): void {
       <div class="form-row">
         <label class="remember-me">
           <input v-model="rememberMe" type="checkbox" />
-          Запомнить меня
+          {{ t('Запомнить меня') }}
         </label>
-        <RouterLink class="auth-link" :to="{ name: 'forgot-password' }">Забыли пароль?</RouterLink>
+        <RouterLink class="auth-link" :to="link('forgot-password')">{{ t('Забыли пароль?') }}</RouterLink>
       </div>
 
       <button type="submit" class="auth-submit" :disabled="isSubmitting">
-        {{ isSubmitting ? 'Вход…' : 'Войти' }}
+        {{ isSubmitting ? t('Вход…') : t('Войти') }}
       </button>
     </form>
 
     <template #footer>
       <p>
-        Нет аккаунта?
-        <RouterLink class="auth-link" :to="{ name: 'register' }">Зарегистрироваться</RouterLink>
+        {{ t('Нет аккаунта?') }}
+        <RouterLink class="auth-link" :to="link('register')">{{ t('Зарегистрироваться') }}</RouterLink>
       </p>
     </template>
   </AuthCard>

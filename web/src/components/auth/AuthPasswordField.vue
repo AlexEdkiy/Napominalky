@@ -2,6 +2,9 @@
 import { ref } from 'vue'
 
 import LkIcon from '@/components/lk/LkIcon.vue'
+import { useAuthLocale } from '@/components/auth/useAuthLocale'
+
+const { t } = useAuthLocale()
 
 interface Props {
   id: string
@@ -35,7 +38,7 @@ function toggleVisibility(): void {
       <button
         type="button"
         class="password-toggle"
-        :aria-label="isVisible ? 'Скрыть пароль' : 'Показать пароль'"
+        :aria-label="isVisible ? t('Скрыть пароль') : t('Показать пароль')"
         @click="toggleVisibility"
       >
         <LkIcon :name="isVisible ? 'eye-off' : 'eye'" :size="18" />
