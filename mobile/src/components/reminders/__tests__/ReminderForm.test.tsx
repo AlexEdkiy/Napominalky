@@ -236,8 +236,8 @@ describe('ReminderForm — submit/валидация', () => {
     expect(new Date(values.remindAt).getHours()).toBe(18)
   })
 
-  it('для редактирования кнопка подписана «Сохранить»', async () => {
-    const { getByLabelText } = await render(
+  it('в режиме редактирования нет кнопок сохранения и создания', async () => {
+    const { queryByLabelText } = await render(
       <ReminderForm
         initialValues={{
           title: 'Свет',
@@ -251,7 +251,8 @@ describe('ReminderForm — submit/валидация', () => {
         onSubmit={jest.fn()}
       />,
     )
-    expect(getByLabelText('Сохранить')).toBeTruthy()
+    expect(queryByLabelText('Сохранить')).toBeNull()
+    expect(queryByLabelText('Создать')).toBeNull()
   })
 })
 
@@ -507,6 +508,8 @@ describe('ReminderForm — диалог «Сохранить изменения?
       save?.onPress?.()
     })
     expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(mockDispatch).not.toHaveBeenCalled()
+    await act(async () => { onSubmit.mock.calls[0]?.[1]() })
     expect(mockDispatch).toHaveBeenCalledWith(action)
   })
 
@@ -526,7 +529,7 @@ describe('ReminderForm — диалог «Сохранить изменения?
 
   it('после успешного submit dirty сбрасывается — уход больше не блокируется', async () => {
     setNow(BASE)
-    const { getByLabelText } = await render(<ReminderForm onSubmit={jest.fn()} />)
+    const { getByLabelText } = await render(<ReminderForm onSubmit={(_values, saved) => saved()} />)
     await act(async () => {
       fireEvent.changeText(getByLabelText('Заголовок напоминания'), 'Стирка')
     })
@@ -626,7 +629,10 @@ describe('ReminderForm — статус «В календаре» вместо �
       <ReminderForm initialValues={exportedValues} submitLabel="Сохранить" onSubmit={onSubmit} />,
     )
     await act(async () => {
-      fireEvent.press(getByLabelText('Сохранить'))
+      await fireEvent.changeText(getByLabelText('Заголовок напоминания'), 'Новое название')
+    })
+    await act(async () => {
+      await fireEvent.press(getByLabelText('Назад'))
     })
     const values = onSubmit.mock.calls[0]?.[0]
     expect(values.exportToCalendar).toBe(false)
@@ -655,7 +661,7 @@ it('keeps reminder actions outside the scrolling fields for a two-line notificat
   expect(view.getByLabelText('Заголовок напоминания').props.multiline).toBe(true)
   expect(view.getByText('Выполнить')).toBeTruthy()
   expect(within(view.getByTestId('reminder-scroll')).queryByText('Выполнить')).toBeNull()
-  await fireEvent.press(view.getByText('Отмена'))
+  await fireEvent.press(view.getByLabelText('Назад'))
   expect(back).toHaveBeenCalledTimes(1)
 })
 
@@ -666,6 +672,83 @@ it('allows creation with the keyboard up and keeps Create outside the scroll vie
   await fireEvent.changeText(view.getByLabelText('Заголовок напоминания'), 'Дело')
   await fireEvent.press(view.getByLabelText('Через час'))
   expect(within(view.getByTestId('reminder-scroll')).queryByLabelText('Создать')).toBeNull()
+  expect(view.getByTestId('header-create')).toBe(view.getByLabelText('Создать'))
   await fireEvent.press(view.getByLabelText('Создать'))
   expect(save).toHaveBeenCalledTimes(1)
+})
+
+const existing = {
+  title: 'Встреча', notes: '', remindAt: BASE.toISOString(), recurrence: 'daily' as const,
+  exportToCalendar: false, exportedToCalendar: false,
+}
+
+it('keeps edits on failure, prevents duplicate saves and leaves only after success', async () => {
+  const save = jest.fn()
+  const back = jest.fn()
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  const view = await render(<ReminderForm initialValues={existing} onBack={back} onSubmit={save} />)
+  const title = view.getByLabelText('Заголовок напоминания')
+  await fireEvent.changeText(title, 'Встреча завтра')
+  await fireEvent.press(view.getByLabelText('Назад'))
+  await act(async () => { mockGuard.cb?.({ data: { action: { type: 'GO_BACK' } } }) })
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save.mock.calls[0]?.[0].title).toBe('Встреча завтра')
+  expect(back).not.toHaveBeenCalled()
+  await act(async () => { save.mock.calls[0]?.[2]() })
+  expect(alert.mock.calls[0]?.[0]).toBe('Не удалось сохранить напоминание')
+  expect(title.props.value).toBe('Встреча завтра')
+  expect(mockGuard.prevent).toBe(true)
+  await fireEvent.press(view.getByLabelText('Назад'))
+  await act(async () => { save.mock.calls[1]?.[1]() })
+  expect(mockGuard.prevent).toBe(false)
+  expect(back).toHaveBeenCalledTimes(1)
+})
+
+it('saves a calendar-only edit on system back and resumes the original navigation action', async () => {
+  const save = jest.fn()
+  const view = await render(<ReminderForm initialValues={existing} onSubmit={save} />)
+  await fireEvent.press(view.getByLabelText('Добавить в календарь'))
+  const action = { type: 'GO_BACK' }
+  await act(async () => { mockGuard.cb?.({ data: { action } }) })
+  expect(save.mock.calls[0]?.[0].exportToCalendar).toBe(true)
+  expect(mockDispatch).not.toHaveBeenCalled()
+  await act(async () => { save.mock.calls[0]?.[1]() })
+  expect(mockDispatch).toHaveBeenCalledWith(action)
+})
+
+it('moves deletion into More and allows discarding an invalid edit without saving', async () => {
+  const save = jest.fn()
+  const remove = jest.fn()
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  const view = await render(<ReminderForm initialValues={existing} onSubmit={save} onDelete={remove} />)
+  expect(view.queryByLabelText('Удалить')).toBeNull()
+  const title = view.getByLabelText('Заголовок напоминания')
+  await fireEvent.changeText(title, '')
+  await fireEvent.press(view.getByLabelText('Назад'))
+  expect(alert.mock.calls[0]?.[2]?.map(b => b.text)).toEqual(['Отмена', 'Не сохранять'])
+  await fireEvent.press(view.getByLabelText('Другие действия'))
+  const discard = alert.mock.calls[1]?.[2]?.find(b => b.text === 'Отменить изменения')
+  await act(async () => { discard?.onPress?.() })
+  expect(title.props.value).toBe(existing.title)
+  expect(save).not.toHaveBeenCalled()
+  await fireEvent.press(view.getByLabelText('Другие действия'))
+  await act(async () => { alert.mock.calls[2]?.[2]?.find(b => b.text === 'Удалить')?.onPress?.() })
+  expect(remove).toHaveBeenCalledTimes(1)
+})
+
+it('a confirmed deletion with dirty fields never saves or recreates the reminder', async () => {
+  const save = jest.fn()
+  const remove = jest.fn()
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  const action = { type: 'GO_BACK' }
+  const back = () => mockGuard.cb?.({ data: { action } })
+  const view = await render(<ReminderForm initialValues={existing}
+    onSubmit={save} onDelete={remove} onBack={back} />)
+  await fireEvent.changeText(view.getByLabelText('Заголовок напоминания'), 'Другое')
+  await fireEvent.press(view.getByLabelText('Другие действия'))
+  await act(async () => { alert.mock.calls[0]?.[2]?.find(b => b.text === 'Удалить')?.onPress?.() })
+  expect(mockDispatch).not.toHaveBeenCalled()
+  await act(async () => { remove.mock.calls[0]?.[0]() })
+  expect(mockDispatch).toHaveBeenCalledWith(action)
+  expect(save).not.toHaveBeenCalled()
 })

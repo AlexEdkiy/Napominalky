@@ -14,6 +14,7 @@ import { exportReminderToCalendar } from '@/services/systemCalendar'
 const exportThenGoBack = async (
   values: ReminderFormValues,
   onExported: (eventId: string) => void,
+  done: () => void,
 ): Promise<void> => {
   const eventId = await exportReminderToCalendar({
     title: values.title,
@@ -24,7 +25,7 @@ const exportThenGoBack = async (
   Alert.alert(
     eventId ? t("Добавлено в календарь") : t("Не удалось"),
     eventId ? t("Напоминание экспортировано.") : t("Нет разрешения или произошла ошибка."),
-    [{ text: 'OK', onPress: () => router.back() }],
+    [{ text: 'OK', onPress: done }],
   )
 }
 
@@ -32,17 +33,21 @@ export default function NewReminderScreen() {
   useLanguage()
   const { createReminder, setCalendarEventId } = useReminders()
 
-  const handleCreated = (values: ReminderFormValues, createdUuid: string): void => {
+  const handleCreated = (values: ReminderFormValues, createdUuid: string, saved: () => void): void => {
     if (values.exportToCalendar) {
-      void exportThenGoBack(values, (eventId) =>
-        setCalendarEventId.mutate({ uuid: createdUuid, calendarEventId: eventId }),
+      void exportThenGoBack(
+        values,
+        (eventId) => setCalendarEventId.mutate({ uuid: createdUuid, calendarEventId: eventId }),
+        saved,
       )
       return
     }
-    router.back()
+    saved()
   }
 
-  const handleSubmit = (values: ReminderFormValues): void => {
+  const handleSubmit = (
+    values: ReminderFormValues, saved: () => void, failed: () => void,
+  ): void => {
     createReminder.mutate(
       {
         title: values.title,
@@ -50,7 +55,7 @@ export default function NewReminderScreen() {
         notes: values.notes.length > 0 ? values.notes : null,
         recurrence: values.recurrence,
       },
-      { onSuccess: (created) => handleCreated(values, created.uuid) },
+      { onSuccess: (created) => handleCreated(values, created.uuid, saved), onError: failed },
     )
   }
 

@@ -1,7 +1,8 @@
+import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { useEditorScroll } from '@/hooks/useEditorScroll'
 import { t, useLanguage } from '@/i18n'
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Pressable,
@@ -36,8 +37,8 @@ interface ReminderFormProps {
   initialValues?: ReminderFormValues
   submitLabel?: string
   isSaving?: boolean
-  onSubmit: (values: ReminderFormValues) => void
-  onDelete?: () => void
+  onSubmit: (values: ReminderFormValues, saved: () => void, failed: () => void) => void
+  onDelete?: (deleted: () => void) => void
   onBack?: () => void
   /** Дополнительные действия экрана (напр. «Выполнить»/«Отложить» на экране редактирования). */
   footer?: React.ReactNode
@@ -96,7 +97,13 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   const [remindAt, setRemindAt] = useState(start.remindAt)
   const [recurrence, setRecurrence] = useState<RecurrenceType>(start.recurrence)
   const [exportToCalendar, setExportToCalendar] = useState(start.exportToCalendar)
-  const [baseline, setBaseline] = useState(start)
+  const [baseline] = useState(start)
+  const editing = initialValues !== undefined
+  const submitting = useRef(false)
+  const deleted = useRef(false)
+  const [pending, setPending] = useState(false)
+  const [exit, setExit] = useState<(() => void) | null>(null)
+  const busy = pending || isSaving || exit !== null
   const exportedToCalendar = start.exportedToCalendar
 
   const headerTitle = initialValues === undefined
@@ -106,59 +113,95 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   const remindAtValid = remindAt.trim().length > 0 && isValidIso(remindAt)
   const canSubmit = title.trim().length > 0 && remindAtValid
 
-  // Экспорт в календарь не влияет на dirty: он не хранится на сервере.
   const isDirty =
-    title !== baseline.title ||
-    notes !== baseline.notes ||
-    remindAt !== baseline.remindAt ||
-    recurrence !== baseline.recurrence
+    title !== baseline.title || notes !== baseline.notes ||
+    remindAt !== baseline.remindAt || recurrence !== baseline.recurrence ||
+    (editing && exportToCalendar !== baseline.exportToCalendar)
 
-  const handleSubmit = (): void => {
-    if (!canSubmit) return
-    // Уже экспортированное напоминание повторно не экспортируем.
-    const wantsExport = exportedToCalendar ? false : exportToCalendar
-    setBaseline({ title, notes, remindAt, recurrence, exportToCalendar, exportedToCalendar })
+  const leave = (): void => onBack?.()
+  // Release the navigation guard before leaving. A failed write keeps the draft intact.
+  const submit = (afterSave: () => void): void => {
+    if (!canSubmit || busy || submitting.current) return
+    submitting.current = true
+    setPending(true)
     onSubmit({
       title: title.trim(),
       notes: notes.trim(),
       remindAt,
       recurrence,
-      exportToCalendar: wantsExport,
+      exportToCalendar: !exportedToCalendar && exportToCalendar,
       exportedToCalendar,
+    }, () => setExit(() => afterSave), () => {
+      submitting.current = false
+      setPending(false)
+      Alert.alert(t("Не удалось сохранить напоминание"), t("Изменения остались в форме. Попробуйте ещё раз."))
     })
   }
-
-  usePreventRemove(isDirty, ({ data }) => {
-    const leave = (): void => navigation.dispatch(data.action)
-    confirmLeave(
-      canSubmit,
-      () => {
-        handleSubmit()
-        leave()
-      },
-      leave,
-    )
+  const requestExit = (action: () => void): void => {
+    if (busy || submitting.current) return
+    if (!isDirty) return action()
+    if (editing && canSubmit) return submit(action)
+    confirmLeave(canSubmit, () => submit(action), () => setExit(() => action))
+  }
+  usePreventRemove(!exit && (isDirty || pending), ({ data }) => {
+    // A confirmed deletion may invalidate this screen before the form renders again.
+    if (deleted.current) return navigation.dispatch(data.action)
+    requestExit(() => navigation.dispatch(data.action))
   })
+  useEffect(() => { exit?.() }, [exit])
+
+  const showActions = (): void => {
+    const discard = (): void => {
+      setTitle(baseline.title)
+      setNotes(baseline.notes)
+      setRemindAt(baseline.remindAt)
+      setRecurrence(baseline.recurrence)
+      setExportToCalendar(baseline.exportToCalendar)
+    }
+    Alert.alert(t("Напоминание"), undefined, [
+      ...(isDirty ? [{ text: t("Отменить изменения"), onPress: discard }] : []),
+      { text: t("Удалить"), style: 'destructive', onPress: () => onDelete?.(() => {
+        deleted.current = true
+        leave()
+      }) },
+      { text: t("Отмена"), style: 'cancel' },
+    ], { cancelable: true })
+  }
+  const showFooter = !keyboardOpen && (!editing || (!!footer && !isDirty))
 
   return (
-    <View {...frameProps} style={[styles.root, { backgroundColor: colors.screenBg, paddingBottom: overlap }]}>
+    <View {...frameProps} pointerEvents={busy ? 'none' : 'auto'} style={[styles.root, {
+      backgroundColor: colors.screenBg, paddingBottom: overlap + (keyboardOpen ? 8 : insets.bottom),
+    }]}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Pressable
-          onPress={onBack}
+          onPress={() => requestExit(leave)}
           accessibilityRole="button"
           accessibilityLabel={t("Назад")}
           style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
         >
           <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
         </Pressable>
-        <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          {headerTitle}
-        </Text>
-        {footer && onBack ? (
-          <Pressable onPress={onBack} accessibilityRole="button" hitSlop={8}>
-            <Text style={{ color: colors.accentDark }}>{t("Отмена")}</Text>
+        <View style={styles.flex}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}
+            style={[styles.headerTitle, { color: colors.textPrimary }]}>
+            {!editing && keyboardOpen ? t("Напоминание") : headerTitle}
+          </Text>
+          {editing && isDirty && (
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+              {canSubmit ? t("Сохранится при выходе") : t("Заполните заголовок и дату, чтобы сохранить.")}
+            </Text>
+          )}
+        </View>
+        {editing && onDelete && (
+          <Pressable onPress={showActions} accessibilityRole="button"
+            accessibilityLabel={t("Другие действия")} style={styles.moreBtn}>
+            <Ionicons name="ellipsis-horizontal" size={24} color={colors.textPrimary} />
           </Pressable>
-        ) : null}
+        )}
+        {!editing && keyboardOpen && (
+          <HeaderCreateButton label={submitLabel} onPress={() => submit(leave)} disabled={busy || !canSubmit} />
+        )}
       </View>
 
       <View style={styles.flex}>
@@ -188,42 +231,28 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
             onToggle={() => setExportToCalendar((value) => !value)}
             colors={colors}
           />
-
-          {onDelete ? (
-            <Pressable
-              onPress={onDelete}
-              accessibilityRole="button"
-              accessibilityLabel={t("Удалить")}
-              style={styles.deleteBtn}
-            >
-              <Text style={[typography.body, { color: colors.danger }]}>{t("Удалить")}</Text>
-            </Pressable>
-          ) : null}
-
         </ScrollView>
 
-        <View
-          style={[
-            styles.bottomBar,
-            { backgroundColor: colors.screenBg, paddingBottom: keyboardOpen ? 12 : insets.bottom + 12 },
-          ]}
-        >
-          {!isDirty && !keyboardOpen ? footer : null}
-          <Pressable
-            onPress={handleSubmit}
-            accessibilityRole="button"
-            accessibilityLabel={submitLabel}
-            disabled={isSaving || !canSubmit}
-            style={({ pressed }) => [
-              styles.createBtn,
-              { backgroundColor: canSubmit && !isSaving ? colors.accent : colors.textFaint },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" />
-            <Text style={[typography.buttonLabel, styles.createBtnLabel]}>{submitLabel}</Text>
-          </Pressable>
-        </View>
+        {showFooter && (
+          <View style={styles.bottomBar}>
+            {editing ? footer : (
+              <Pressable
+                onPress={() => submit(leave)}
+                accessibilityRole="button"
+                accessibilityLabel={submitLabel}
+                disabled={busy || !canSubmit}
+                style={({ pressed }) => [
+                  styles.createBtn,
+                  { backgroundColor: canSubmit && !busy ? colors.accent : colors.textFaint },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" />
+                <Text style={[typography.buttonLabel, styles.createBtnLabel]}>{submitLabel}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
     </View>
   )
@@ -395,7 +424,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     ...typography.h2,
-    flex: 1,
     fontSize: 24,
     fontWeight: '900',
   },
@@ -429,7 +457,7 @@ const styles = StyleSheet.create({
   },
   radioInner: { width: 10, height: 10, borderRadius: 5 },
   recOptionLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  bottomBar: { paddingHorizontal: 18, paddingTop: 8, gap: 8 },
+  bottomBar: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 12 },
   createBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -444,7 +472,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   createBtnLabel: { color: '#FFFFFF' },
-  deleteBtn: { alignItems: 'center', paddingVertical: 8 },
+  moreBtn: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44 },
   pressed: { opacity: 0.7 },
 })
 

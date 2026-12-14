@@ -1,3 +1,4 @@
+import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { useEditorScroll } from '@/hooks/useEditorScroll'
 import { t, useLanguage } from '@/i18n'
@@ -150,31 +151,44 @@ const NoteForm: React.FC<NoteFormProps> = ({
           />
         </View>
 
-        <Pressable
-          onPress={onTogglePin}
-          accessibilityRole="button"
-          accessibilityLabel={isPinned ? t("Открепить") : t("Закрепить")}
-          style={[
-            styles.iconBtn,
-            { backgroundColor: colors.surface, borderColor: colors.borderSubtle },
-            isPinned && { backgroundColor: colors.accentSoftBg },
-          ]}
-        >
-          <Ionicons name="pin" size={20} color={isPinned ? colors.accent : colors.textSecondary} />
-        </Pressable>
+        {mode === 'new' && keyboardOpen ? (
+          <HeaderCreateButton label={t("Создать заметку")} onPress={handleSave}
+            disabled={!title.trim() && !body.trim()} />
+        ) : (
+          <>
+            <Pressable
+              onPress={onTogglePin}
+              accessibilityRole="button"
+              accessibilityLabel={isPinned ? t("Открепить") : t("Закрепить")}
+              style={[
+                styles.iconBtn,
+                { backgroundColor: colors.surface, borderColor: colors.borderSubtle },
+                isPinned && { backgroundColor: colors.accentSoftBg },
+              ]}
+            >
+              <Ionicons name="pin" size={20} color={isPinned ? colors.accent : colors.textSecondary} />
+            </Pressable>
 
-        <ShareTextButton text={noteShareText(title, body)} />
+            <ShareTextButton text={noteShareText(title, body)} />
 
-        {mode === 'new' ? (
-          <Pressable
-            onPress={handleSave}
-            accessibilityRole="button"
-            accessibilityLabel={t("Сохранить")}
-            style={[styles.iconBtn, styles.saveBtnIcon, { backgroundColor: colors.accent }]}
-          >
-            <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+            {mode === 'new' ? (
+              <Pressable
+                onPress={handleSave}
+                accessibilityRole="button"
+                accessibilityLabel={t("Сохранить")}
+                style={[styles.iconBtn, styles.saveBtnIcon, { backgroundColor: colors.accent }]}
+              >
+                <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+          </>
+        )}
+        {mode === 'existing' && onDelete && (
+          <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={t("Удалить заметку")}
+            style={[styles.iconBtn, { borderColor: colors.borderSubtle }]}>
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
           </Pressable>
-        ) : null}
+        )}
       </View>
 
       <ScrollView testID="note-scroll" {...editor.scroll} style={styles.scroll} keyboardShouldPersistTaps="handled"
@@ -219,27 +233,10 @@ const NoteForm: React.FC<NoteFormProps> = ({
         {/* Цвет метки */}
         <SectionLabel text={t("Цвет метки")} />
         <NoteColorPicker value={color} onChange={handleColor} />
-
-        {/* Кнопка Удалить — только для существующей заметки */}
-        {mode === 'existing' && onDelete !== undefined ? (
-          <Pressable
-            onPress={onDelete}
-            accessibilityRole="button"
-            accessibilityLabel={t("Удалить заметку")}
-            style={({ pressed }) => [
-              styles.deleteBtn,
-              { borderColor: colors.danger },
-              pressed && styles.deleteBtnPressed,
-            ]}
-          >
-            <Ionicons name="trash-outline" size={20} color={colors.danger} />
-            <SectionLabel text={t("Удалить заметку")} color={colors.danger} />
-          </Pressable>
-        ) : null}
       </ScrollView>
 
       {/* Кнопка Создать — только для новой заметки */}
-      {mode === 'new' ? (
+      {mode === 'new' && !keyboardOpen ? (
         <Pressable
           onPress={handleSave}
           accessibilityRole="button"
@@ -320,19 +317,6 @@ const styles = StyleSheet.create({
   },
   createBtnPressed: {
     opacity: 0.85,
-  },
-  deleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 52,
-    borderRadius: 18,
-    marginTop: 6,
-    borderWidth: 1.5,
-  },
-  deleteBtnPressed: {
-    opacity: 0.7,
   },
 })
 

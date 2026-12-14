@@ -99,15 +99,15 @@ jest.mock('@/components/reminders/ReminderForm', () => {
       footer,
     }: {
       initialValues?: MockFormValues
-      onSubmit: (values: MockFormValues) => void
+      onSubmit: (values: MockFormValues, saved: () => void, failed: () => void) => void
       onBack: () => void
       footer?: React.ReactNode
     }) => {
       capturedInitialValues.current = initialValues ?? null
       return (
         <View>
-          <Pressable accessibilityLabel="Сохранить" onPress={() => onSubmit({ ...mockFormValues })}>
-            <Text>Сохранить</Text>
+          <Pressable accessibilityLabel="Назад после правки" onPress={() => onSubmit({ ...mockFormValues }, onBack, jest.fn())}>
+            <Text>Назад после правки</Text>
           </Pressable>
           <Pressable accessibilityLabel="Назад" onPress={onBack}><Text>Назад</Text></Pressable>
           {footer}
@@ -135,19 +135,19 @@ describe('ReminderDetailScreen — экспорт в календарь посл
     jest.restoreAllMocks()
   })
 
-  it('без чекбокса onSuccess не вызывает экспорт и не навигирует', async () => {
+  it('без чекбокса onSuccess возвращает назад без экспорта', async () => {
     mockUpdate.mockImplementation((_data, opts) => {
       opts?.onSuccess?.({})
     })
 
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     await act(async () => {
-      fireEvent.press(getByLabelText('Сохранить'))
+      fireEvent.press(getByLabelText('Назад после правки'))
     })
 
     expect(mockUpdate).toHaveBeenCalledTimes(1)
     expect(mockExport).not.toHaveBeenCalled()
-    // «Сохранить» закрывает форму (возврат назад) сразу после успешного PUT.
+    // Возврат назад происходит только после успешной записи.
     expect(mockBack).toHaveBeenCalledTimes(1)
   })
 
@@ -163,7 +163,7 @@ describe('ReminderDetailScreen — экспорт в календарь посл
 
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     await act(async () => {
-      fireEvent.press(getByLabelText('Сохранить'))
+      fireEvent.press(getByLabelText('Назад после правки'))
     })
     expect(mockExport).not.toHaveBeenCalled()
 
@@ -197,7 +197,7 @@ describe('ReminderDetailScreen — экспорт в календарь посл
 
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     await act(async () => {
-      fireEvent.press(getByLabelText('Сохранить'))
+      fireEvent.press(getByLabelText('Назад после правки'))
     })
 
     expect(mockSetCalendarEventId).toHaveBeenCalledWith({
@@ -216,7 +216,7 @@ describe('ReminderDetailScreen — экспорт в календарь посл
 
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     await act(async () => {
-      fireEvent.press(getByLabelText('Сохранить'))
+      fireEvent.press(getByLabelText('Назад после правки'))
     })
 
     expect(mockSetCalendarEventId).not.toHaveBeenCalled()
@@ -252,7 +252,7 @@ describe('ReminderDetailScreen — признак exportedToCalendar в initialV
 
     const { getByLabelText } = await render(<ReminderDetailScreen />)
     await act(async () => {
-      fireEvent.press(getByLabelText('Сохранить'))
+      fireEvent.press(getByLabelText('Назад после правки'))
     })
 
     expect(mockExport).not.toHaveBeenCalled()

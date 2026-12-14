@@ -260,6 +260,7 @@ describe('Экран «Новая задача» — соответствие м
         await act(async () => { show?.({ endCoordinates: { height: 320 } } as never) })
         const sheet = view.getByTestId('new-list-sheet')
         expect(sheet).toHaveStyle({ marginBottom: 320, paddingBottom: 16 })
+        expect(view.getByTestId('header-create')).toBe(view.getByLabelText('Создать задачу'))
         expect(view.getByTestId('new-list-scroll')).not.toContainElement(view.getByLabelText('Создать задачу'))
       } finally { spy.mockRestore() }
     })

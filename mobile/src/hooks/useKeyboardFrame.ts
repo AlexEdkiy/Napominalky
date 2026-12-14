@@ -9,7 +9,9 @@ export function keyboardOverlap(frame: Frame, keyboard?: KeyboardMetrics): numbe
   const covered = Number.isFinite(keyboard.screenY)
     ? frame.y + frame.height - keyboard.screenY
     : keyboard.height
-  return Math.max(0, Math.min(covered, frame.height, keyboard.height))
+  // RN Android subtracts the navigation bar from height. screenY includes its
+  // effect on an edge-to-edge window, so capping by height clips the footer.
+  return Math.max(0, Math.min(covered, frame.height))
 }
 
 /** Attach to the full-height container. Change padding inside it, never its own height. */
