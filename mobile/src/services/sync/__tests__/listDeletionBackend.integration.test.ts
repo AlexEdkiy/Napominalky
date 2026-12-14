@@ -5,6 +5,9 @@ jest.mock('@/db/client', () => ({ get db() { return mockDb } }))
 jest.mock('@/api/syncApi', () => ({ syncApi: { pushChanges: jest.fn(), getChanges: jest.fn() } }))
 jest.mock('@/services/netStatus', () => ({ getIsOnline: jest.fn(async () => true) }))
 
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { request } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import * as Crypto from 'expo-crypto'
@@ -107,6 +110,47 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
     await pullChanges(fixture.db)
     expect(await getLastPulledRevision(fixture.db)).toBe(last)
     expect(queued()).toEqual([])
+  }, 30000)
+
+  it('MOB-79 resumes at the committed page after SQLite failure and database reopen', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mob79-'))
+    const path = join(dir, 'phone.db')
+    let phone = createSqliteTestDb(true, path)
+    mockDb = phone.db
+    try {
+      await pullChanges(phone.db)
+      const start = await getLastPulledRevision(phone.db)
+      const createNote = async (title: string) => (await http<{ data: { uuid: string } }>('/notes', 'POST', {
+        title, body: 'From web', color: '#91d177',
+      })).data.uuid
+      const first = await createNote('First page')
+      const second = await createNote('Second page')
+      receive.mockClear().mockImplementation((since) =>
+        http<SyncChangesResponse>(`/sync/changes?since=${since}&limit=1`))
+      phone.sqlite.exec(`CREATE TEMP TRIGGER reject_note BEFORE INSERT ON notes WHEN NEW.title = 'Second page'
+        BEGIN SELECT RAISE(ABORT, 'fixture failure'); END;`)
+      expect(await syncEngine.sync()).toMatchObject({ ok: false, error: 'sync_page_failed' })
+      const committed = await getLastPulledRevision(phone.db)
+      expect(committed).toBeGreaterThan(start)
+      expect(await getLastSyncedAt(phone.db)).toBeNull()
+
+      phone.close()
+      phone = createSqliteTestDb(false, path)
+      mockDb = phone.db
+      const notes = new NotesRepository(phone.db)
+      expect(await getLastPulledRevision(phone.db)).toBe(committed)
+      expect(await notes.getNoteByUuid(first)).toMatchObject({ title: 'First page' })
+      expect(await notes.getNoteByUuid(second)).toBeNull()
+      expect(await syncEngine.sync({ force: true })).toMatchObject({ ok: true })
+      expect(receive.mock.calls.map(([since]) => since)).toEqual([start, committed, committed])
+      expect(await notes.getNoteByUuid(second)).toMatchObject({ title: 'Second page', body: 'From web', color: '#91d177' })
+      expect(await getLastPulledRevision(phone.db)).toBeGreaterThan(committed)
+      expect(phone.db.select().from(syncOutbox).all()).toEqual([])
+    } finally {
+      mockDb = fixture.db
+      phone.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
   }, 30000)
 
   it.each(['list', 'item'])('DEV-27 retains the batch until the missing %s arrives', async (missing) => {

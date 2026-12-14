@@ -181,3 +181,77 @@ it('accepts server task schedule fields without an old mobile snapshot erasing t
     deadline: '2026-10-03', reminderAt: '2026-10-02T12:30:00.000000Z',
   })
 })
+
+it.each([
+  ['note', 'INSERT ON notes', 'ABORT'],
+  ['thread', 'INSERT ON shopping_list_item_comments', 'ABORT'],
+  ['ignored write', 'INSERT ON reminders', 'IGNORE'],
+  ['cursor', "INSERT ON sync_meta WHEN NEW.key = 'last_pulled_revision'", 'ABORT'],
+])('MOB-79 rolls back a whole page on %s failure and retries from the same cursor', async (_, target, mode) => {
+  const local = await new NotesRepository(fixture.db).createNote({ title: 'Draft' })
+  const pending = queue()
+  const fail = mode === 'IGNORE' ? 'IGNORE' : "ABORT, 'fixture failure'"
+  fixture.sqlite.exec(`CREATE TRIGGER reject_write BEFORE ${target} BEGIN SELECT RAISE(${fail}); END;`)
+  getChanges.mockResolvedValue(response())
+
+  await expect(pullChanges(fixture.db)).rejects.toThrow()
+  expect(await getLastPulledRevision(fixture.db)).toBe(0)
+  expect(await new NotesRepository(fixture.db).getNoteByUuid('note')).toBeNull()
+  expect(await listRepo().listLists()).toEqual([])
+  expect(await listRepo().listItems('list')).toEqual([])
+  expect(await new ItemCommentsRepository(fixture.db).listComments('item')).toEqual([])
+  expect(await new RemindersRepository(fixture.db).getReminderByUuid('reminder')).toBeNull()
+  expect(await new NotesRepository(fixture.db).getNoteByUuid(local.uuid)).toEqual(local)
+  expect(queue()).toEqual(pending)
+
+  fixture.sqlite.exec('DROP TRIGGER reject_write')
+  await pullChanges(fixture.db)
+  expect(getChanges.mock.calls).toEqual([[0], [0]])
+  expect(await getLastPulledRevision(fixture.db)).toBe(5)
+  expect(await listRepo().listItems('list')).toMatchObject([{ name: 'Task', quantity: 7 }])
+  expect(await new ItemCommentsRepository(fixture.db).listComments('item')).toMatchObject([{ body: 'Thread text' }])
+  expect(queue()).toEqual(pending)
+})
+
+it('MOB-79 rolls back a tombstone if the existing cursor cannot be updated', async () => {
+  await applyChanges(response(), fixture.db)
+  fixture.sqlite.exec(`CREATE TRIGGER reject_cursor BEFORE UPDATE ON sync_meta
+    WHEN NEW.key = 'last_pulled_revision' BEGIN SELECT RAISE(ABORT, 'cursor failure'); END;`)
+  const changed = response()
+  changed.meta.cursor = 9
+  changed.data.notes[0]!.deleted_at = '2026-03-01T10:00:00Z'
+  await expect(applyChanges(changed, fixture.db)).rejects.toThrow()
+  expect(await getLastPulledRevision(fixture.db)).toBe(5)
+  expect(await new NotesRepository(fixture.db).getNoteByUuid('note')).toMatchObject({ title: 'Note' })
+  fixture.sqlite.exec('DROP TRIGGER reject_cursor')
+  await applyChanges(changed, fixture.db)
+  expect(await getLastPulledRevision(fixture.db)).toBe(9)
+  expect(await new NotesRepository(fixture.db).getNoteByUuid('note')).toBeNull()
+  expect(queue()).toEqual([])
+})
+
+it('MOB-79 rolls back on session cancellation immediately before commit', async () => {
+  const checkSession = () => {
+    if (fixture.sqlite.prepare("SELECT 1 FROM sync_meta WHERE key = 'last_pulled_revision'").get()) {
+      throw new Error('sync_cancelled')
+    }
+  }
+  await expect(applyChanges(response(), fixture.db, checkSession)).rejects.toThrow('sync_cancelled')
+  expect(await getLastPulledRevision(fixture.db)).toBe(0)
+  expect(await listRepo().listLists()).toEqual([])
+  expect(await new NotesRepository(fixture.db).getNoteByUuid('note')).toBeNull()
+})
+
+it('MOB-79 never overwrites a queued edit with an incoming tombstone at the same timestamp', async () => {
+  await applyChanges(response(), fixture.db)
+  const repo = new NotesRepository(fixture.db)
+  const draft = await repo.updateNote('note', { body: 'Waiting to be sent' })
+  const before = queue()
+  const next = response()
+  next.meta.cursor = 8
+  Object.assign(next.data.notes[0]!, { updated_at: draft!.updatedAt, deleted_at: draft!.updatedAt })
+  await expect(applyChanges(next, fixture.db)).rejects.toThrow('sync_pending_edit')
+  expect(await getLastPulledRevision(fixture.db)).toBe(5)
+  expect(await repo.getNoteByUuid('note')).toEqual(draft)
+  expect(queue()).toEqual(before)
+})

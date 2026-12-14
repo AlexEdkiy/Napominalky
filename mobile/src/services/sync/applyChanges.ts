@@ -1,138 +1,52 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 
 import { db as defaultDb, type Database } from '@/db/client'
 import { syncMeta } from '@/db/schema/syncMeta'
-import type { SyncTable } from '@/db/repositories/baseRepo'
-import type { SyncChangesResponse } from '@/types/sync'
+import { syncOutbox } from '@/db/schema/syncOutbox'
+import type { SyncChangesResponse, SyncEntityType } from '@/types/sync'
 import { type EntityMapper, mappers } from './mappers'
-
-/** Ключ sync_meta, хранящий курсор последнего успешного pull. */
-const LAST_PULLED_KEY = 'last_pulled_revision'
+import { LAST_PULLED_REVISION } from './syncMeta'
 
 interface ServerRecord {
   uuid: string
   updated_at: string
 }
 
-/**
- * Минимальный контракт writer'а: и Database, и объект транзакции drizzle
- * предоставляют select/insert/update/transaction. Сужаем тип до нужных методов,
- * чтобы один и тот же код работал и вне, и внутри db.transaction.
- */
 type Writer = Pick<Database, 'select' | 'insert' | 'update'>
 
-/**
- * Применяет одну серверную запись по правилу LWW: если локальной нет или
- * серверный updated_at >= локального — upsert (включая tombstone через
- * deleted_at); иначе пропуск (клиент новее, его изменение уже в outbox).
- * Пишет НАПРЯМУЮ в доменную таблицу, минуя baseRepo/outbox.
- */
-/**
- * LWW: серверная запись старее локальной? Сравнение по времени, а не по
- * строкам: сервер отдаёт микросекунды ('…21.582043Z'), клиент пишет
- * миллисекунды ('…21.582Z'); при строковом сравнении 'Z' > любой цифры и
- * более новая серверная запись в той же миллисекунде считалась бы старее.
- */
-const isOlder = (serverIso: string, localIso: string): boolean =>
-  new Date(serverIso).getTime() < new Date(localIso).getTime()
-
-const applyRecord = async <TServer extends ServerRecord>(
-  writer: Writer,
-  mapper: EntityMapper<TServer>,
-  server: TServer,
-  assertActive: () => void,
-): Promise<void> => {
-  const { table } = mapper
-  const [existing] = await writer
-    .select({ updatedAt: table.updatedAt })
-    .from(table)
-    .where(eq(table.uuid, server.uuid))
-    .limit(1)
-
-  const localUpdatedAt = (existing as { updatedAt: string } | undefined)?.updatedAt
-  if (localUpdatedAt !== undefined && isOlder(server.updated_at, localUpdatedAt)) {
-    return
-  }
-
-  assertActive()
-  const row = mapper.toRow(server)
-  if (localUpdatedAt === undefined) {
-    await writer.insert(table).values(row as never)
-    return
-  }
-  await writer
-    .update(table)
-    .set(row as never)
-    .where(eq(table.uuid, server.uuid))
+/** SQLite может пропустить запись без исключения, например при RAISE(IGNORE). */
+const requireWrite = (result: { changes: number }): void => {
+  if (result.changes !== 1) throw new Error('sync_write_skipped')
 }
 
-/**
- * Применяет батч записей одной сущности best-effort: ошибка на одной записи
- * логируется и запись пропускается, остальные применяются.
- */
-const applyBatch = async <TServer extends ServerRecord>(
-  writer: Writer,
+const applyBatch = <TServer extends ServerRecord>(
+  tx: Writer,
+  entity: SyncEntityType,
   mapper: EntityMapper<TServer>,
-  entity: string,
   records: TServer[],
-  assertActive: () => void,
-): Promise<void> => {
-  for (const record of records) {
-    try {
-      assertActive()
-      await applyRecord(writer, mapper, record, assertActive)
-    } catch (err) {
-      assertActive()
-      console.warn('[sync] skip record', entity, record.uuid, err)
-    }
+  pending: ReadonlySet<string>,
+): void => {
+  const { table } = mapper
+  for (const server of records) {
+    const key = eq(table.uuid, server.uuid)
+    const local = tx.select({ updatedAt: table.updatedAt }).from(table).where(key).get()
+    // Сравниваем время, поскольку сервер передаёт микросекунды, а клиент — миллисекунды.
+    if (local && Date.parse(server.updated_at) < Date.parse(String(local.updatedAt))) continue
+
+    // За время HTTP-запроса могла появиться новая правка. Дадим следующему push
+    // разрешить конфликт, прежде чем заменять локальный текст или применять удаление.
+    if (pending.has(`${entity}:${server.uuid}`)) throw new Error('sync_pending_edit')
+
+    const row = mapper.toRow(server)
+    requireWrite(local
+      ? tx.update(table).set(row as never).where(key).run()
+      : tx.insert(table).values(row as never).run())
   }
 }
 
-/** Сохраняет курсор последнего pull в sync_meta (upsert по ключу). */
-const saveCursor = async (writer: Writer, cursor: number): Promise<void> => {
-  await writer
-    .insert(syncMeta)
-    .values({ key: LAST_PULLED_KEY, value: String(cursor) })
-    .onConflictDoUpdate({
-      target: syncMeta.key,
-      set: { value: sql`excluded.value` },
-    })
-}
-
 /**
- * Применяет все батчи best-effort и ВСЕГДА сдвигает курсор — даже если часть
- * записей пропущена. Пропущенные записи подтянутся при следующей полной
- * реконсиляции (resetPullCursor → pull от 0).
- */
-const applyAll = async (
-  writer: Writer,
-  response: SyncChangesResponse,
-  assertActive: () => void,
-): Promise<void> => {
-  const { data, meta } = response
-  await applyBatch(writer, mappers.note, 'note', data.notes, assertActive)
-  await applyBatch(writer, mappers.shopping_list, 'shopping_list', data.shopping_lists, assertActive)
-  await applyBatch(writer, mappers.shopping_list_item, 'shopping_list_item', data.shopping_list_items, assertActive)
-  // `?? []` — устойчивость к старому серверу без сущности комментариев.
-  await applyBatch(
-    writer,
-    mappers.shopping_list_item_comment,
-    'shopping_list_item_comment',
-    data.shopping_list_item_comments ?? [],
-    assertActive,
-  )
-  await applyBatch(writer, mappers.reminder, 'reminder', data.reminders, assertActive)
-  assertActive()
-  await saveCursor(writer, meta.cursor)
-}
-
-/**
- * Применяет серверный ответ pull к локальной БД (LWW, tombstones) и сдвигает
- * курсор. Идемпотентна: повторный вызов того же ответа ничего не меняет (LWW
- * по updated_at). НЕ пишет в sync_outbox — это входящие, а не локальные мутации.
- *
- * Устойчива к «грязным» данным: каждая запись применяется независимо (best-effort),
- * ошибка одной записи не откатывает остальные и не стопорит курсор.
+ * В Expo Drizzle транзакция фиксируется при возврате из callback.
+ * Все SQL-вызовы внутри синхронные. Исключение откатывает и данные, и курсор.
  */
 export const applyChanges = async (
   response: SyncChangesResponse,
@@ -140,5 +54,22 @@ export const applyChanges = async (
   assertActive: () => void = () => {},
 ): Promise<void> => {
   assertActive()
-  await applyAll(db, response, assertActive)
+  db.transaction((tx) => {
+    const { data, meta } = response
+    const keys = tx.select({ type: syncOutbox.entityType, uuid: syncOutbox.entityUuid })
+      .from(syncOutbox).all()
+    const pending = new Set(keys.map(({ type, uuid }) => `${type}:${uuid}`))
+    applyBatch(tx, 'note', mappers.note, data.notes, pending)
+    applyBatch(tx, 'shopping_list', mappers.shopping_list, data.shopping_lists, pending)
+    applyBatch(tx, 'shopping_list_item', mappers.shopping_list_item, data.shopping_list_items, pending)
+    applyBatch(tx, 'shopping_list_item_comment', mappers.shopping_list_item_comment,
+      data.shopping_list_item_comments ?? [], pending)
+    applyBatch(tx, 'reminder', mappers.reminder, data.reminders, pending)
+
+    assertActive()
+    const value = String(meta.cursor)
+    requireWrite(tx.insert(syncMeta).values({ key: LAST_PULLED_REVISION, value })
+      .onConflictDoUpdate({ target: syncMeta.key, set: { value } }).run())
+    assertActive()
+  })
 }
