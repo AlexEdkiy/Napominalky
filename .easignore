@@ -67,3 +67,18 @@ yarn-error.log*
 Thumbs.db
 .idea/
 *.swp
+
+# Production APK needs mobile runtime sources only.
+/.claude/
+/.github/
+/AGENTS.md
+/CLAUDE.md
+/mobile/.claude/
+/mobile/AGENTS.md
+/mobile/CLAUDE.md
+/mobile/**/__tests__/
+/mobile/**/__mocks__/
+/mobile/jest.*.js
+/mobile/*.test.*
+/mobile/**/*.test.*
+/mobile/**/*.spec.*
