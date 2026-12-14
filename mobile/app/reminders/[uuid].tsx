@@ -21,6 +21,7 @@ function leaveReminder(): void {
 const exportAfterSave = async (
   values: ReminderFormValues,
   onExported: (eventId: string) => void,
+  done: () => void,
 ): Promise<void> => {
   const eventId = await exportReminderToCalendar({
     title: values.title,
@@ -31,7 +32,7 @@ const exportAfterSave = async (
   Alert.alert(
     eventId ? t("Добавлено в календарь") : t("Не удалось"),
     eventId ? t("Напоминание экспортировано.") : t("Нет разрешения или произошла ошибка."),
-    [{ text: 'OK', onPress: leaveReminder }],
+    [{ text: 'OK', onPress: done }],
   )
 }
 
@@ -42,7 +43,9 @@ export default function ReminderDetailScreen() {
   const { data: reminder, isLoading } = useReminder(reminderUuid)
   const { updateReminder, deleteReminder, completeReminder, snoozeReminder, setCalendarEventId } = useReminders()
 
-  const handleSubmit = (values: ReminderFormValues): void => {
+  const handleSubmit = (
+    values: ReminderFormValues, saved: () => void, failed: () => void,
+  ): void => {
     updateReminder.mutate(
       {
         uuid: reminderUuid,
@@ -54,28 +57,27 @@ export default function ReminderDetailScreen() {
         },
       },
       {
-        // «Сохранить» закрывает форму; при экспорте — после алерта с результатом.
-        onSuccess: () => {
-          // Уже экспортированное напоминание форма не помечает на экспорт.
-          if (!values.exportToCalendar) {
-            leaveReminder()
-            return
-          }
-          void exportAfterSave(values, (eventId) =>
-            setCalendarEventId.mutate({ uuid: reminderUuid, calendarEventId: eventId }),
+        onError: failed,
+        onSuccess: (updated) => {
+          if (!updated) return failed()
+          if (!values.exportToCalendar) return saved()
+          void exportAfterSave(
+            values,
+            (eventId) => setCalendarEventId.mutate({ uuid: reminderUuid, calendarEventId: eventId }),
+            saved,
           )
         },
       },
     )
   }
 
-  const confirmDelete = (): void => {
+  const confirmDelete = (deleted: () => void): void => {
     Alert.alert(t("Удалить напоминание?"), t("Действие нельзя отменить."), [
       { text: t("Отмена"), style: 'cancel' },
       {
         text: t("Удалить"),
         style: 'destructive',
-        onPress: () => deleteReminder.mutate(reminderUuid, { onSuccess: leaveReminder }),
+        onPress: () => deleteReminder.mutate(reminderUuid, { onSuccess: deleted }),
       },
     ])
   }
@@ -115,7 +117,6 @@ export default function ReminderDetailScreen() {
         exportToCalendar: false,
         exportedToCalendar: reminder.calendarEventId != null,
       }}
-      submitLabel={t("Сохранить")}
       isSaving={busy}
       onSubmit={handleSubmit}
       onDelete={confirmDelete}

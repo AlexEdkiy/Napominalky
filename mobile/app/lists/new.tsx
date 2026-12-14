@@ -1,3 +1,4 @@
+import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
 import React, { useState } from 'react'
@@ -87,15 +88,21 @@ export default function NewListScreen() {
           },
         ]}
       >
+        <View style={styles.handleWrap}>
+          <View style={[styles.handle, { backgroundColor: colors.borderInput }]} />
+        </View>
+        <View style={styles.header}>
+          <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{t("Новая задача")}</Text>
+          {keyboardOpen && (
+            <HeaderCreateButton label={t("Создать задачу")} onPress={handleCreate} color={accentColor}
+              disabled={!title.trim() || createList.isPending} />
+          )}
+        </View>
         <ScrollView
           testID="new-list-scroll"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
-          <View style={styles.handleWrap}>
-            <View style={[styles.handle, { backgroundColor: colors.borderInput }]} />
-          </View>
-          <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{t("Новая задача")}</Text>
           <View style={styles.fieldBlock}>
             <TextInput
               accessibilityLabel={t("Название задачи")}
@@ -163,19 +170,21 @@ export default function NewListScreen() {
             </View>
           </View>
         </ScrollView>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Создать задачу")}
-          onPress={handleCreate}
-          disabled={title.trim().length === 0 || createList.isPending}
-          style={({ pressed }) => [
-            styles.createBtn,
-            { backgroundColor: title.trim().length > 0 ? accentColor : colors.textFaint },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.createBtnLabel}>{t("Создать задачу")}</Text>
-        </Pressable>
+        {!keyboardOpen && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Создать задачу")}
+            onPress={handleCreate}
+            disabled={title.trim().length === 0 || createList.isPending}
+            style={({ pressed }) => [
+              styles.createBtn,
+              { backgroundColor: title.trim().length > 0 ? accentColor : colors.textFaint },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.createBtnLabel}>{t("Создать задачу")}</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   )
@@ -197,9 +206,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
   },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14, gap: 16 },
-  handleWrap: { alignItems: 'center', paddingBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 8, paddingVertical: 6 },
+  handleWrap: { paddingTop: 8, alignItems: 'center', paddingBottom: 8 },
   handle: { width: 42, height: 5, borderRadius: 3 },
-  sheetTitle: { ...typography.cardTitle, fontSize: 21, fontWeight: '700' },
+  sheetTitle: { flex: 1, ...typography.cardTitle, fontSize: 21, fontWeight: '700' },
   fieldBlock: { gap: 8 },
   fieldLabel: { ...typography.sectionLabel },
   titleInput: {

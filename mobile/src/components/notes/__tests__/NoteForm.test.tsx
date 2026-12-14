@@ -1,7 +1,7 @@
 jest.mock('@/db/client', () => ({ db: {} }))
 
 import React from 'react'
-import { Share } from 'react-native'
+import { Keyboard, Share } from 'react-native'
 import { render, fireEvent, act, within } from '@testing-library/react-native'
 
 import NoteForm from '../NoteForm'
@@ -193,4 +193,18 @@ it('keeps long note text scrollable within the shortened viewport above Create',
   expect(body).toHaveStyle({ maxHeight: 200 })
   expect(within(scroll).queryByLabelText('Создать заметку')).toBeNull()
   expect(view.getByLabelText('Создать заметку')).toBeTruthy()
+})
+
+it('keeps create and delete in the fixed header when the keyboard is open', async () => {
+  const metrics = jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenY: 455, height: 297, screenX: 0, width: 360 })
+  try {
+    const save = jest.fn()
+    const view = await render(<NoteForm mode="new" onAutoSave={jest.fn()} onSave={save} />)
+    await fireEvent.changeText(view.getByLabelText('Текст заметки'), 'Заметка')
+    expect(view.getByLabelText('Создать заметку')).toBe(view.getByTestId('header-create'))
+    await fireEvent.press(view.getByTestId('header-create'))
+    expect(save).toHaveBeenCalledTimes(1)
+    await view.rerender(<NoteForm mode="existing" onAutoSave={jest.fn()} onDelete={jest.fn()} />)
+    expect(view.getByTestId('note-scroll')).not.toContainElement(view.getByLabelText('Удалить заметку'))
+  } finally { metrics.mockRestore() }
 })

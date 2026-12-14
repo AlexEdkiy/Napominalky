@@ -58,8 +58,11 @@ jest.mock('@/components/reminders/ReminderForm', () => {
   const { Pressable, Text } = require('react-native')
   return {
     __esModule: true,
-    default: ({ onSubmit }: { onSubmit: (values: MockFormValues) => void }) => (
-      <Pressable accessibilityLabel="Создать" onPress={() => onSubmit({ ...mockFormValues })}>
+    default: ({ onSubmit, onBack }: {
+      onSubmit: (values: MockFormValues, saved: () => void, failed: () => void) => void
+      onBack: () => void
+    }) => (
+      <Pressable accessibilityLabel="Создать" onPress={() => onSubmit({ ...mockFormValues }, onBack, jest.fn())}>
         <Text>Создать</Text>
       </Pressable>
     ),
