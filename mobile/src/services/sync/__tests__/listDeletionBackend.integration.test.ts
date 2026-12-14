@@ -3,6 +3,7 @@
  */
 jest.mock('@/db/client', () => ({ get db() { return mockDb } }))
 jest.mock('@/api/syncApi', () => ({ syncApi: { pushChanges: jest.fn(), getChanges: jest.fn() } }))
+jest.mock('@/services/netStatus', () => ({ getIsOnline: jest.fn(async () => true) }))
 
 import { request } from 'node:http'
 import { randomUUID } from 'node:crypto'
@@ -11,9 +12,11 @@ import { syncApi } from '@/api/syncApi'
 import { createSqliteTestDb } from '@/db/testing/sqlite'
 import type { Database } from '@/db/client'
 import { NotesRepository } from '@/db/repositories/notesRepo'
-import { getLastPulledRevision } from '../syncMeta'
+import { syncEngine } from '../syncEngine'
+import { getLastPulledRevision, getLastSyncedAt } from '../syncMeta'
 import { ShoppingListsRepository } from '@/db/repositories/shoppingListsRepo'
-import { syncOutbox } from '@/db/schema'
+import { ItemCommentsRepository } from '@/db/repositories/itemCommentsRepo'
+import { shoppingLists, shoppingListItems, syncOutbox } from '@/db/schema'
 import type { SyncChangesResponse, SyncPushResult } from '@/types/sync'
 import { pushChanges } from '../pushChanges'
 import { pullChanges } from '../pullChanges'
@@ -104,6 +107,61 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
     await pullChanges(fixture.db)
     expect(await getLastPulledRevision(fixture.db)).toBe(last)
     expect(queued()).toEqual([])
+  }, 30000)
+
+  it.each(['list', 'item'])('DEV-27 retains the batch until the missing %s arrives', async (missing) => {
+    const origin = createSqliteTestDb()
+    try {
+      // The phone knows the parent locally, but only the other replica can send it.
+      const source = new ShoppingListsRepository(origin.db)
+      const list = await source.createList({ title: 'Offline list', type: 'goods' })
+      fixture.db.insert(shoppingLists).values(origin.db.select().from(shoppingLists).all()).run()
+      const notes = new NotesRepository(fixture.db)
+      const note = await notes.createNote({ title: 'Pending', body: 'First edit' })
+      const item = await (missing === 'item' ? source : repo).addItem(list.uuid, { name: 'Milk' })
+      if (missing === 'item') {
+        fixture.db.insert(shoppingListItems).values(origin.db.select().from(shoppingListItems).all()).run()
+      }
+      const comments = new ItemCommentsRepository(fixture.db)
+      const comment = await comments.addComment(item.uuid, 'Two bottles')
+      const pending = queued()
+      expect(pending.map((row) => row.entityUuid)).toEqual(
+        missing === 'item' ? [note.uuid, comment.uuid] : [note.uuid, item.uuid, comment.uuid],
+      )
+      send.mockImplementationOnce(async (...args) => {
+        await notes.updateNote(note.uuid, { body: 'Last edit' })
+        return transport(...args)
+      })
+      expect(await syncEngine.sync()).toMatchObject({ ok: false, error: expect.stringContaining('HTTP 422') })
+      expect(receive).not.toHaveBeenCalled()
+      expect(await getLastSyncedAt(fixture.db)).toBeNull()
+      expect(await getLastPulledRevision(fixture.db)).toBe(0)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(queued().slice(0, pending.length)).toEqual(pending)
+      expect(queued()).toHaveLength(pending.length + 1)
+      expect(await notes.getNoteByUuid(note.uuid)).toMatchObject({ body: 'Last edit' })
+      expect(await comments.listComments(item.uuid)).toMatchObject([{ body: 'Two bottles' }])
+      const before = await http<SyncChangesResponse>('/sync/changes?since=0')
+      expect(before.meta.has_more).toBe(false)
+      expect(before.data.notes.some((row) => row.uuid === note.uuid)).toBe(false)
+
+      await pushChanges(origin.db)
+      expect(await syncEngine.sync()).toMatchObject({ ok: true, pushed: pending.length + 1 })
+      expect(await getLastSyncedAt(fixture.db)).toBeTruthy()
+      expect(queued()).toEqual([])
+      expect(await pushChanges(fixture.db)).toBeNull()
+      const after = await http<SyncChangesResponse>('/sync/changes?since=0')
+      expect(after.data.notes.filter((row) => row.uuid === note.uuid)).toMatchObject([{ body: 'Last edit' }])
+      expect(after.data.shopping_list_items.filter((row) => row.uuid === item.uuid))
+        .toMatchObject([{ name: 'Milk', shopping_list_uuid: list.uuid }])
+      expect(after.data.shopping_list_item_comments?.filter((row) => row.uuid === comment.uuid))
+        .toMatchObject([{ body: 'Two bottles', shopping_list_item_uuid: item.uuid }])
+      await pullChanges(fixture.db)
+      expect(await comments.listComments(item.uuid)).toMatchObject([{ body: 'Two bottles' }])
+      expect(queued()).toEqual([])
+    } finally {
+      origin.close()
+    }
   }, 30000)
 
   const create = async (count: number, manual: boolean, type: 'tasks' | 'goods' = 'tasks') => {

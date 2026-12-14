@@ -20,7 +20,7 @@ use Laravel\Sanctum\Sanctum;
 /**
  * Тело push-запроса с батчем изменений (вариант для тестов комментариев).
  *
- * @param list<array<string, mixed>> $changes
+ * @param  list<array<string, mixed>>  $changes
  * @return array<string, mixed>
  */
 function commentPushBody(array $changes): array
@@ -35,7 +35,7 @@ function commentPushBody(array $changes): array
 /**
  * Одно изменение комментария для push-батча.
  *
- * @param array<string, mixed> $payload
+ * @param  array<string, mixed>  $payload
  * @return array<string, mixed>
  */
 function commentChange(
@@ -186,7 +186,7 @@ it('applies a pushed delete as a tombstone on an existing comment', function ():
         ->and($trashed->server_revision)->toBeGreaterThan($revisionBefore);
 });
 
-it('treats a pushed delete of an unknown comment uuid as an applied no-op', function (): void {
+it('rejects deletion of an unknown comment without a snapshot', function (): void {
     Sanctum::actingAs($this->user);
 
     $uuid = (string) Str::uuid();
@@ -194,37 +194,44 @@ it('treats a pushed delete of an unknown comment uuid as an applied no-op', func
     $this->postJson('/api/v1/sync/push', commentPushBody([
         commentChange($uuid, [], operation: 'delete'),
     ]))
-        ->assertOk()
-        ->assertJsonPath('data.applied', [$uuid]);
+        ->assertUnprocessable()
+        ->assertJsonMissingPath('data.applied');
 
     expect(ShoppingListItemComment::withTrashed()->where('uuid', $uuid)->exists())->toBeFalse();
 });
 
-it('does not fail the whole batch when a pushed comment references an unknown parent', function (): void {
+it('rejects comments without an owned item and rolls back earlier writes', function (): void {
     Sanctum::actingAs($this->user);
+    $foreign = ShoppingListItem::factory()->create();
+    $uuid = (string) Str::uuid();
+    $payload = ['author_name' => 'Алексей', 'body' => 'Pending'];
+    $error = null;
 
-    $badUuid = (string) Str::uuid();
-    $goodUuid = (string) Str::uuid();
+    foreach ([(string) Str::uuid(), $foreign->uuid, 'invalid', null] as $parent) {
+        $response = $this->postJson('/api/v1/sync/push', commentPushBody([
+            commentChange($uuid, $payload + ['shopping_list_item_uuid' => $this->item->uuid]),
+            commentChange((string) Str::uuid(), $payload + ['shopping_list_item_uuid' => $parent]),
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['changes'])->assertJsonMissingPath('data.applied');
 
-    $response = $this->postJson('/api/v1/sync/push', commentPushBody([
-        commentChange($badUuid, [
-            'shopping_list_item_uuid' => (string) Str::uuid(), // неизвестный родитель
-            'author_name' => 'Алексей',
-            'body' => 'Родитель ещё не доехал',
-        ]),
-        [
-            'entity_type' => 'note',
-            'uuid' => $goodUuid,
-            'operation' => 'create',
-            'payload' => ['title' => 'Валидная заметка', 'body' => 'ok'],
-            'updated_at' => '2026-06-05T10:00:00Z',
-        ],
+        $error ??= $response->json('errors.changes');
+        expect($response->json('errors.changes'))->toBe($error)
+            ->and(ShoppingListItemComment::withTrashed()->count())->toBe(0);
+    }
+});
+
+it('distinguishes an omitted comment parent from an invalid replacement', function (): void {
+    Sanctum::actingAs($this->user);
+    $uuid = (string) Str::uuid();
+    $push = fn (array $payload) => $this->postJson('/api/v1/sync/push', commentPushBody([
+        commentChange($uuid, $payload, 'update'),
     ]));
+    $this->item->delete();
+    $push(['shoppingListItemUuid' => $this->item->uuid, 'authorName' => 'Алексей', 'body' => 'One'])->assertOk();
+    $push(['body' => 'Two'])->assertOk();
+    $push(['body' => 'Lost', 'shoppingListItemUuid' => (string) Str::uuid()])->assertUnprocessable();
 
-    // Ожидание по контракту SyncParentResolver: «неизвестный uuid игнорируется,
-    // изменение применяется без родителя» — как минимум батч не должен падать.
-    $response->assertOk();
-    expect($response->json('data.applied'))->toContain($goodUuid);
+    $comment = ShoppingListItemComment::where('uuid', $uuid)->firstOrFail();
+    expect($comment->body)->toBe('Two')->and($comment->shopping_list_item_id)->toBe($this->item->id);
 });
 
 // ---------------------------------------------------------------------------

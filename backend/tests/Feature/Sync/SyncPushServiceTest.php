@@ -11,6 +11,7 @@ use App\Models\SyncConflict;
 use App\Models\User;
 use App\Services\Sync\SyncPushService;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     $this->user = User::factory()->create();
@@ -143,16 +144,15 @@ it('creates a tombstone for a delete of an unknown uuid carrying a snapshot', fu
         ->and($fresh->user_id)->toBe($this->user->id);
 });
 
-it('treats a delete of an unknown uuid with empty payload as an applied no-op', function (): void {
+it('rejects unknown deletes without enough data for a tombstone', function (array $payload): void {
     $uuid = (string) Str::uuid();
 
-    $result = $this->service->push($this->user, [
-        noteChange($uuid, [], '2026-06-02T10:00:00Z', 'delete'),
-    ]);
+    expect(fn () => $this->service->push($this->user, [
+        noteChange($uuid, $payload, '2026-06-02T10:00:00Z', 'delete'),
+    ]))->toThrow(ValidationException::class);
 
-    expect($result->applied)->toBe([$uuid])
-        ->and(Note::withTrashed()->where('uuid', $uuid)->exists())->toBeFalse();
-});
+    expect(Note::withTrashed()->where('uuid', $uuid)->exists())->toBeFalse();
+})->with([[[]], [['body' => 'Incomplete']]]);
 
 it('skips unknown entity types without failing the batch', function (): void {
     $uuid = (string) Str::uuid();
