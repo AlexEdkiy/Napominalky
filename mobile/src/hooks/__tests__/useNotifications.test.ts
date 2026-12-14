@@ -9,6 +9,7 @@ jest.mock('@/services/notificationsBootstrap', () => ({
 
 jest.mock('@/db/repositories/remindersRepo', () => ({
   remindersRepo: {
+    resumeDailyAlarms: jest.fn(async () => undefined),
     completeReminder: jest.fn(async () => null),
     snoozeReminder: jest.fn(async () => null),
   },
@@ -34,7 +35,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) =>
 
 const mockRescheduleAllOnStart = reconcileNotificationSettings as jest.Mock
 const mockGetPermissions = Notifications.getPermissionsAsync as jest.Mock
-const mockGetLastResponse = Notifications.getLastNotificationResponseAsync as jest.Mock
+const mockGetLastResponse = Notifications.getLastNotificationResponse as jest.Mock
 const mockAddListener = Notifications.addNotificationResponseReceivedListener as jest.Mock
 const mockSetHandler = Notifications.setNotificationHandler as jest.Mock
 
@@ -44,7 +45,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   useSettingsStore.setState({ isHydrated: true, notificationsEnabled: true })
   mockGetPermissions.mockResolvedValue({ granted: true, status: 'granted', canAskAgain: true, expires: 'never' })
-  mockGetLastResponse.mockResolvedValue(null)
+  mockGetLastResponse.mockReturnValue(null)
   mockAddListener.mockReturnValue({ remove: mockRemove })
 })
 
@@ -159,3 +160,13 @@ describe('handleNotificationResponse — управляющие кнопки н�
 })
 
 beforeEach(() => { useAuthStore.setState({ isHydrated: true, guestMode: true, token: null, isSwitching: false }) })
+
+it('opens a cold notification once and clears only the handled response', async () => {
+  const response = actionResponse(Notifications.DEFAULT_ACTION_IDENTIFIER, { type: 'reminder', uuid: 'r-cold' })
+  mockGetLastResponse.mockReturnValue(response)
+  await renderHook(() => useNotifications(), { wrapper })
+  mockAddListener.mock.calls[0][0](response)
+  expect(mockPush).toHaveBeenCalledWith('/reminders/r-cold')
+  expect(mockPush).toHaveBeenCalledTimes(1)
+  expect(Notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1)
+})

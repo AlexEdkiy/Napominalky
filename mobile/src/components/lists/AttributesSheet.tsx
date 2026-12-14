@@ -1,12 +1,10 @@
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
 import React, { useEffect, useState } from 'react'
 import {
   Alert,
   Animated,
-  Keyboard,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -80,25 +78,11 @@ const AttributesSheet: React.FC<AttributesSheetProps> = ({
   const insets = useSafeAreaInsets()
   const { panHandlers, translateY } = useSheetDragToClose(visible ? true : null, onClose)
   const [expandedAttr, setExpandedAttr] = useState<ItemAttribute | null>(null)
-  const [keyboardHeight, setKeyboardHeight] = useState(0)
+  const { frameProps, overlap, visibleHeight, keyboardOpen } = useKeyboardFrame()
 
   useEffect(() => {
     if (visible) setExpandedAttr(null)
   }, [visible])
-
-  // Android: KeyboardAvoidingView behavior=undefined не поднимает контент —
-  // сдвигаем лист вручную на высоту клавиатуры (как в CommentsSheet).
-  useEffect(() => {
-    if (Platform.OS !== 'android') return undefined
-    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
-      setKeyboardHeight(e.endCoordinates.height)
-    })
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0))
-    return () => {
-      showSub.remove()
-      hideSub.remove()
-    }
-  }, [])
 
   if (!visible) return null
 
@@ -111,7 +95,7 @@ const AttributesSheet: React.FC<AttributesSheetProps> = ({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View {...frameProps} style={styles.flex}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t("Закрыть шторку")} />
         <Animated.View
           testID="attributes-sheet"
@@ -119,8 +103,9 @@ const AttributesSheet: React.FC<AttributesSheetProps> = ({
             styles.sheet,
             {
               backgroundColor: colors.surface,
-              paddingBottom: insets.bottom + 16,
-              marginBottom: keyboardHeight,
+              paddingBottom: keyboardOpen ? 12 : insets.bottom + 16,
+              marginBottom: overlap,
+              ...(keyboardOpen && { maxHeight: Math.max(0, visibleHeight - insets.top - 8) }),
               transform: [{ translateY }],
             },
           ]}
@@ -208,7 +193,7 @@ const AttributesSheet: React.FC<AttributesSheetProps> = ({
             </View>
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   )
 }

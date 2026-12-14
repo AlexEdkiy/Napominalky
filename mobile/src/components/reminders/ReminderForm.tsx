@@ -1,9 +1,9 @@
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
+import { useEditorScroll } from '@/hooks/useEditorScroll'
 import { t, useLanguage } from '@/i18n'
 import React, { useState } from 'react'
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -88,6 +88,8 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const navigation = useNavigation()
+  const { frameProps, overlap, keyboardOpen } = useKeyboardFrame()
+  const editor = useEditorScroll()
   const start = initialValues ?? emptyValues
   const [title, setTitle] = useState(start.title)
   const [notes, setNotes] = useState(start.notes)
@@ -139,7 +141,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   })
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.screenBg }]}>
+    <View {...frameProps} style={[styles.root, { backgroundColor: colors.screenBg, paddingBottom: overlap }]}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <Pressable
           onPress={onBack}
@@ -152,15 +154,23 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
         <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.textPrimary }]}>
           {headerTitle}
         </Text>
+        {footer && onBack ? (
+          <Pressable onPress={onBack} accessibilityRole="button" hitSlop={8}>
+            <Text style={{ color: colors.accentDark }}>{t("Отмена")}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.flex}>
         <ScrollView
+          testID="reminder-scroll"
+          {...editor.scroll}
           style={styles.flex}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
           <AboutSection
+            editor={editor}
             title={title}
             notes={notes}
             onTitleChange={setTitle}
@@ -190,15 +200,15 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
             </Pressable>
           ) : null}
 
-          {footer}
         </ScrollView>
 
         <View
           style={[
             styles.bottomBar,
-            { backgroundColor: colors.screenBg, paddingBottom: insets.bottom + 20 },
+            { backgroundColor: colors.screenBg, paddingBottom: keyboardOpen ? 12 : insets.bottom + 12 },
           ]}
         >
+          {!isDirty && !keyboardOpen ? footer : null}
           <Pressable
             onPress={handleSubmit}
             accessibilityRole="button"
@@ -214,7 +224,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
             <Text style={[typography.buttonLabel, styles.createBtnLabel]}>{submitLabel}</Text>
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   )
 }
@@ -245,6 +255,7 @@ const FieldLabel: React.FC<FieldLabelProps> = ({ text, color }) => (
 )
 
 interface AboutSectionProps {
+  editor: ReturnType<typeof useEditorScroll>
   title: string
   notes: string
   onTitleChange: (value: string) => void
@@ -252,42 +263,52 @@ interface AboutSectionProps {
   colors: ColorPalette
 }
 
-const AboutSection: React.FC<AboutSectionProps> = ({ title, notes, onTitleChange, onNotesChange, colors }) => (
-  <View style={styles.section}>
-    <SectionHeading dotColor={colors.accent} title={t("О чём напомнить")} colors={colors} testID="dot-about" />
-    <View
-      testID="about-card"
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
-    >
-      <View style={styles.fieldBlock}>
-        <FieldLabel text={t("ЗАГОЛОВОК")} color={colors.textTertiary} />
-        <TextInput
-          value={title}
-          onChangeText={onTitleChange}
-          placeholder={t("Например, Стирка")}
-          placeholderTextColor={colors.textTertiary}
-          style={[styles.titleInput, { color: colors.textPrimary }]}
-          returnKeyType="next"
-          accessibilityLabel={t("Заголовок напоминания")}
-        />
-      </View>
-      <View testID="about-card-divider" style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
-      <View style={styles.fieldBlock}>
-        <FieldLabel text={t("ЗАМЕТКА")} color={colors.textTertiary} />
-        <TextInput
-          value={notes}
-          onChangeText={onNotesChange}
-          placeholder={t("Добавьте детали")}
-          placeholderTextColor={colors.textTertiary}
-          multiline
-          style={[styles.notesInput, { color: colors.textSecondary }]}
-          textAlignVertical="top"
-          accessibilityLabel={t("Заметка к напоминанию")}
-        />
+const AboutSection: React.FC<AboutSectionProps> = ({ editor, title, notes, onTitleChange, onNotesChange, colors }) => {
+  const notesRef = React.useRef<TextInput>(null)
+  return (
+    <View style={styles.section}>
+      <SectionHeading dotColor={colors.accent} title={t("О чём напомнить")} colors={colors} testID="dot-about" />
+      <View
+        testID="about-card"
+        style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
+      >
+        <View style={styles.fieldBlock}>
+          <FieldLabel text={t("ЗАГОЛОВОК")} color={colors.textTertiary} />
+          <TextInput
+            {...editor.title}
+            value={title}
+            onChangeText={onTitleChange}
+            placeholder={t("Например, Стирка")}
+            placeholderTextColor={colors.textTertiary}
+            style={[styles.titleInput, { color: colors.textPrimary }]}
+            multiline
+            scrollEnabled
+            submitBehavior="submit"
+            onSubmitEditing={() => notesRef.current?.focus()}
+            returnKeyType="next"
+            accessibilityLabel={t("Заголовок напоминания")}
+          />
+        </View>
+        <View testID="about-card-divider" style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
+        <View style={styles.fieldBlock} onLayout={editor.onBodyLayout}>
+          <FieldLabel text={t("ЗАМЕТКА")} color={colors.textTertiary} />
+          <TextInput
+            ref={notesRef}
+            {...editor.body}
+            value={notes}
+            onChangeText={onNotesChange}
+            placeholder={t("Добавьте детали")}
+            placeholderTextColor={colors.textTertiary}
+            multiline
+            style={[styles.notesInput, { color: colors.textSecondary, maxHeight: Math.max(56, Math.min(150, (editor.maxHeight ?? 230) - 80)) }]}
+            textAlignVertical="top"
+            accessibilityLabel={t("Заметка к напоминанию")}
+          />
+        </View>
       </View>
     </View>
-  </View>
-)
+  )
+}
 
 interface WhenSectionProps {
   remindAt: string
@@ -393,7 +414,7 @@ const styles = StyleSheet.create({
   },
   fieldBlock: { gap: 4 },
   fieldLabel: { fontSize: 11, letterSpacing: 0.7 },
-  titleInput: { fontSize: 17, fontWeight: '700', padding: 0 },
+  titleInput: { maxHeight: 60, fontSize: 17, fontWeight: '700', padding: 0 },
   divider: { height: 1, marginVertical: 12 },
   notesInput: { fontSize: 15, minHeight: 56, padding: 0 },
   recurrenceRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
@@ -408,7 +429,7 @@ const styles = StyleSheet.create({
   },
   radioInner: { width: 10, height: 10, borderRadius: 5 },
   recOptionLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  bottomBar: { paddingHorizontal: 18, paddingTop: 12 },
+  bottomBar: { paddingHorizontal: 18, paddingTop: 8, gap: 8 },
   createBtn: {
     flexDirection: 'row',
     alignItems: 'center',

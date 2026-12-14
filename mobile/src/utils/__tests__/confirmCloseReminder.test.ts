@@ -8,6 +8,9 @@ import { Alert } from 'react-native'
 import { closeReminderMessage, confirmCloseReminder } from '../confirmCloseReminder'
 import { formatReminderChip } from '../datetime'
 
+beforeEach(() => { jest.useFakeTimers().setSystemTime(new Date('2026-08-24T10:00:00Z')) })
+afterEach(() => { jest.useRealTimers() })
+
 describe('closeReminderMessage', () => {
   it('без напоминания и для recurrence=none текста нет', () => {
     expect(closeReminderMessage()).toBeUndefined()
@@ -37,19 +40,19 @@ describe('closeReminderMessage', () => {
 describe('confirmCloseReminder', () => {
   it('прокидывает текст следующего вхождения в Alert для повторяющегося', () => {
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    confirmCloseReminder(jest.fn(), { recurrence: 'daily', remindAt: '2026-08-24T11:00:00.000Z' })
+    confirmCloseReminder(jest.fn(), { recurrence: 'daily', remindAt: '2026-08-24T11:00:00.000Z' }, jest.fn())
     expect(alertSpy).toHaveBeenCalledWith(
-      'Закрыть напоминание?',
+      'Подтверждаете выполнение?',
       expect.stringContaining('появится следующее'),
-      expect.any(Array),
+      expect.any(Array), { cancelable: true },
     )
     alertSpy.mockRestore()
   })
 
   it('без повтора текст отсутствует (undefined), как раньше', () => {
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    confirmCloseReminder(jest.fn())
-    expect(alertSpy).toHaveBeenCalledWith('Закрыть напоминание?', undefined, expect.any(Array))
+    confirmCloseReminder(jest.fn(), { recurrence: 'none', remindAt: '2026-08-24T11:00:00.000Z' }, jest.fn())
+    expect(alertSpy).toHaveBeenCalledWith('Подтверждаете выполнение?', undefined, expect.any(Array), { cancelable: true })
     alertSpy.mockRestore()
   })
 })

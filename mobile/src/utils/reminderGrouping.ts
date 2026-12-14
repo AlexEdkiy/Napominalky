@@ -15,6 +15,7 @@ const DAYS_IN_WEEK = 7
 /** Минимальный контракт элемента: достаточно даты срабатывания. */
 interface HasRemindAt {
   remindAt: string
+  snoozedUntil?: string | null
 }
 
 /** Результат разбивки pending-напоминаний относительно `now`. */
@@ -42,7 +43,7 @@ const GROUP_TITLES: Record<PlannedGroupKey, string> = {
 
 const GROUP_ORDER: PlannedGroupKey[] = ['today', 'tomorrow', 'week', 'later']
 
-const remindTime = (item: HasRemindAt): number => new Date(item.remindAt).getTime()
+const remindTime = (item: HasRemindAt): number => new Date(item.snoozedUntil ?? item.remindAt).getTime()
 
 const sortByRemindAt = <T extends HasRemindAt>(items: T[]): T[] =>
   [...items].sort((a, b) => remindTime(a) - remindTime(b))
@@ -97,7 +98,7 @@ export const groupPlanned = <T extends HasRemindAt>(
     today: [], tomorrow: [], week: [], later: [],
   }
   for (const item of sortByRemindAt(planned)) {
-    buckets[classify(new Date(item.remindAt), now)].push(item)
+    buckets[classify(new Date(item.snoozedUntil ?? item.remindAt), now)].push(item)
   }
   return GROUP_ORDER
     .filter((key) => buckets[key].length > 0)

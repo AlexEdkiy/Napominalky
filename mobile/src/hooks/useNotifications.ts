@@ -1,3 +1,4 @@
+import { AppState } from 'react-native'
 import { t, useLanguage } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -99,13 +100,13 @@ const dismissAndInvalidate = async (
  * категорию с управляющими кнопками, запрашивает разрешения, переустанавливает
  * расписание будущих напоминаний и обрабатывает ответы на уведомления: тап по
  * телу — навигация, кнопки «Выполнено»/«Отложить на 10 мин» — действие без
- * открытия приложения. «Холодный старт» — через getLastNotificationResponseAsync,
+ * открытия приложения. «Холодный старт» — через getLastNotificationResponse,
  * при работающем приложении — через подписку (с cleanup).
  */
 export const useNotifications = (): UseNotificationsResult => {
   const language = useLanguage()
   const [granted, setGranted] = useState(false)
-  const coldStartHandled = useRef(false)
+  const lastHandled = useRef<string | null>(null)
   const queryClient = useQueryClient()
   const ready = useSettingsStore((s) => s.isHydrated)
   const enabled = useSettingsStore((s) => s.notificationsEnabled)
@@ -131,19 +132,44 @@ export const useNotifications = (): UseNotificationsResult => {
   useEffect(() => {
     configureNotificationHandler()
 
-    if (!coldStartHandled.current) {
-      coldStartHandled.current = true
-      void Notifications.getLastNotificationResponseAsync().then((response) =>
-        handleNotificationResponse(response, queryClient),
-      )
+    const reportFailure = (): void => {
+      useSettingsStore.setState({ notificationsError: t("Не удалось обновить уведомления. Повторите попытку.") })
     }
-
-    const subscription = Notifications.addNotificationResponseReceivedListener(
-      (response) => void handleNotificationResponse(response, queryClient),
-    )
-
+    const resumeDaily = (): void => {
+      if (useSettingsStore.getState().notificationsEnabled) {
+        void remindersRepo.resumeDailyAlarms().catch(reportFailure)
+      }
+    }
+    const keyOf = (response: Notifications.NotificationResponse): string =>
+      JSON.stringify([response.notification.request.identifier, response.notification.date, response.actionIdentifier])
+    // A cold start can deliver the same response via both the listener and the last response.
+    const consume = async (response: Notifications.NotificationResponse | null): Promise<void> => {
+      if (!response || !notificationBelongsToSession(responseData(response))) return
+      const key = keyOf(response)
+      if (lastHandled.current === key) return
+      lastHandled.current = key
+      try {
+        await handleNotificationResponse(response, queryClient)
+        const latest = Notifications.getLastNotificationResponse()
+        if (latest && keyOf(latest) === key) Notifications.clearLastNotificationResponse()
+      } catch {
+        if (lastHandled.current === key) lastHandled.current = null
+        reportFailure()
+      }
+    }
+    const subscription = Notifications.addNotificationResponseReceivedListener(response => void consume(response))
+    void consume(Notifications.getLastNotificationResponse())
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') resumeDaily()
+    })
+    const received = Notifications.addNotificationReceivedListener(notification => {
+      const data = notification.request.content.data
+      if (notificationBelongsToSession(data) && parseNotificationData(data)?.type === 'reminder') resumeDaily()
+    })
     return () => {
       subscription.remove()
+      received.remove()
+      appState.remove()
     }
   }, [queryClient])
 

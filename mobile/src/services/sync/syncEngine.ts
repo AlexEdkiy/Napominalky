@@ -1,3 +1,6 @@
+import { RemindersRepository } from '@/db/repositories/remindersRepo'
+import { useSettingsStore } from '@/stores/settingsStore'
+import { t } from '@/i18n'
 import axios from 'axios'
 import { useAuthStore } from '@/stores/authStore'
 import { createSyncSession, isSyncEnabled, type SyncSession } from './syncSession'
@@ -46,7 +49,16 @@ const runSync = async (session: SyncSession): Promise<SyncResult> => {
   const database = db
   const pushResult = await pushChanges(database, session)
   session.assertActive()
-  await pullChanges(database, session)
+  const reminders = new RemindersRepository(database)
+  await pullChanges(database, session, async (uuid) => {
+    try {
+      await reminders.refreshSyncedAlarm(uuid)
+    } catch {
+      session.assertActive()
+      // A local scheduling failure cannot roll back a committed sync page.
+      useSettingsStore.setState({ notificationsError: t("Не удалось обновить уведомления. Повторите попытку.") })
+    }
+  })
   session.assertActive()
 
   const lastSyncedAt = new Date().toISOString()

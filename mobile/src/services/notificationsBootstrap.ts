@@ -15,10 +15,13 @@ import { shoppingListsRepo } from '@/db/repositories/shoppingListsRepo'
  * репозиторных операций не должна ронять запуск приложения.
  */
 export const rescheduleAllNotificationsOnStart = async (): Promise<void> => {
-  await Promise.allSettled([
+  const results = await Promise.allSettled([
     remindersRepo.rescheduleAllPending(),
     shoppingListsRepo.rescheduleAllPendingItems(),
   ])
+  if (results.some(result => result.status === 'rejected')) {
+    useSettingsStore.setState({ notificationsError: t("Не удалось обновить уведомления. Повторите попытку.") })
+  }
 }
 
 // Serialize rebuilding/cancellation so a rapid on/off sequence cannot leave alarms behind.

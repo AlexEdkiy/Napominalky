@@ -3,8 +3,9 @@ jest.mock('@/db/client', () => ({ db: {} }))
 
 import React from 'react'
 import { useAuthStore } from '@/stores/authStore'
-import { act, render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 
+import { FavoriteActions } from '@/components/ui/FavoriteButton'
 import ListCard from '../ListCard'
 import type { ShoppingList } from '@/db/repositories/shoppingListsRepo'
 
@@ -197,4 +198,17 @@ it('restores the manual status on an already mounted task card when the profile 
   } finally {
     await act(async () => { useAuthStore.setState({ user: null }) })
   }
+})
+
+it.each([false, true])('toggles a favorite independently of opening the card (selected=%s)', async (isFavorite) => {
+  const open = jest.fn()
+  const toggle = jest.fn(async () => {})
+  const list = makeList({ title: 'Дела', isFavorite })
+  const view = await render(<FavoriteActions.Provider value={toggle}>
+    <ListCard list={list} onPress={open} />
+  </FavoriteActions.Provider>)
+  const button = view.getByLabelText(isFavorite ? 'Убрать из избранного: Дела' : 'В избранное: Дела')
+  await fireEvent.press(button, { stopPropagation: jest.fn() })
+  expect(toggle).toHaveBeenCalledWith('shopping_list', list.uuid)
+  expect(open).not.toHaveBeenCalled()
 })

@@ -18,6 +18,12 @@ export const ITEM_FILTERS: readonly { key: ItemFilter; label: string }[] = [
   { key: 'done', label: 'Выполнено' },
 ]
 
+const GOODS_FILTERS: typeof ITEM_FILTERS = [
+  { key: 'all', label: 'Все' },
+  { key: 'active', label: 'Не куплено' },
+  { key: 'done', label: 'Куплено' },
+]
+
 interface ListDetailHeaderProps {
   listType: ListType
   accentColor: string
@@ -78,7 +84,7 @@ const ListDetailHeader: React.FC<ListDetailHeaderProps> = ({
         />
       ) : (
         <ItemFilterSegment
-          filters={ITEM_FILTERS}
+          filters={listType === 'goods' ? GOODS_FILTERS : ITEM_FILTERS}
           active={itemFilter}
           onSelect={onFilterChange}
           accentColor={accentColor}

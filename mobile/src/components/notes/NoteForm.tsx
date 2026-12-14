@@ -1,6 +1,8 @@
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
+import { useEditorScroll } from '@/hooks/useEditorScroll'
 import { t, useLanguage } from '@/i18n'
 import React, { useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -72,6 +74,9 @@ const NoteForm: React.FC<NoteFormProps> = ({
   useLanguage()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
+  const { frameProps, overlap, keyboardOpen } = useKeyboardFrame()
+  const editor = useEditorScroll()
+  const bodyRef = useRef<TextInput>(null)
   const [title, setTitle] = useState(initialValues?.title ?? '')
   const [body, setBody] = useState(initialValues?.body ?? '')
   const [color, setColor] = useState<NoteColor | null>(initialValues?.color ?? null)
@@ -123,7 +128,10 @@ const NoteForm: React.FC<NoteFormProps> = ({
   }
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
+    <View {...frameProps} style={[styles.root, {
+      paddingTop: insets.top + 12,
+      paddingBottom: overlap + (keyboardOpen ? 8 : insets.bottom + 12),
+    }]}>
       {/* App bar */}
       <View style={styles.appBar}>
         <Pressable
@@ -169,40 +177,66 @@ const NoteForm: React.FC<NoteFormProps> = ({
         ) : null}
       </View>
 
-      {/* Заголовок */}
-      <SectionLabel text={t("Заголовок")} />
-      <TextInput
-        value={title}
-        onChangeText={handleTitle}
-        placeholder={t("Заголовок")}
-        placeholderTextColor={colors.textTertiary}
-        style={[
-          styles.titleInput,
-          { backgroundColor: colors.surface, borderColor: colors.borderInput, color: colors.textPrimary },
-        ]}
-        returnKeyType="next"
-        accessibilityLabel={t("Заголовок заметки")}
-      />
+      <ScrollView testID="note-scroll" {...editor.scroll} style={styles.scroll} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}>
+        {/* Заголовок */}
+        <SectionLabel text={t("Заголовок")} />
+        <TextInput
+          {...editor.title}
+          onSubmitEditing={() => bodyRef.current?.focus()}
+          value={title}
+          onChangeText={handleTitle}
+          placeholder={t("Заголовок")}
+          placeholderTextColor={colors.textTertiary}
+          style={[
+            styles.titleInput,
+            { backgroundColor: colors.surface, borderColor: colors.borderInput, color: colors.textPrimary },
+          ]}
+          returnKeyType="next"
+          accessibilityLabel={t("Заголовок заметки")}
+        />
 
-      {/* Текст */}
-      <SectionLabel text={t("Текст")} />
-      <TextInput
-        value={body}
-        onChangeText={handleBody}
-        placeholder={t("Начните писать…")}
-        placeholderTextColor={colors.textTertiary}
-        multiline
-        style={[
-          styles.bodyInput,
-          { backgroundColor: colors.surface, borderColor: colors.borderInput, color: colors.textPrimary },
-        ]}
-        textAlignVertical="top"
-        accessibilityLabel={t("Текст заметки")}
-      />
+        {/* Текст */}
+        <SectionLabel text={t("Текст")} />
+        <TextInput
+          ref={bodyRef}
+          {...editor.body}
+          onLayout={editor.onBodyLayout}
+          value={body}
+          onChangeText={handleBody}
+          placeholder={t("Начните писать…")}
+          placeholderTextColor={colors.textTertiary}
+          multiline
+          style={[
+            styles.bodyInput,
+            { maxHeight: editor.maxHeight, minHeight: Math.min(120, editor.maxHeight ?? 120) },
+            { backgroundColor: colors.surface, borderColor: colors.borderInput, color: colors.textPrimary },
+          ]}
+          textAlignVertical="top"
+          accessibilityLabel={t("Текст заметки")}
+        />
 
-      {/* Цвет метки */}
-      <SectionLabel text={t("Цвет метки")} />
-      <NoteColorPicker value={color} onChange={handleColor} />
+        {/* Цвет метки */}
+        <SectionLabel text={t("Цвет метки")} />
+        <NoteColorPicker value={color} onChange={handleColor} />
+
+        {/* Кнопка Удалить — только для существующей заметки */}
+        {mode === 'existing' && onDelete !== undefined ? (
+          <Pressable
+            onPress={onDelete}
+            accessibilityRole="button"
+            accessibilityLabel={t("Удалить заметку")}
+            style={({ pressed }) => [
+              styles.deleteBtn,
+              { borderColor: colors.danger },
+              pressed && styles.deleteBtnPressed,
+            ]}
+          >
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+            <SectionLabel text={t("Удалить заметку")} color={colors.danger} />
+          </Pressable>
+        ) : null}
+      </ScrollView>
 
       {/* Кнопка Создать — только для новой заметки */}
       {mode === 'new' ? (
@@ -220,32 +254,17 @@ const NoteForm: React.FC<NoteFormProps> = ({
           <SectionLabel text={t("Создать")} color="#FFFFFF" />
         </Pressable>
       ) : null}
-
-      {/* Кнопка Удалить — только для существующей заметки */}
-      {mode === 'existing' && onDelete !== undefined ? (
-        <Pressable
-          onPress={onDelete}
-          accessibilityRole="button"
-          accessibilityLabel={t("Удалить заметку")}
-          style={({ pressed }) => [
-            styles.deleteBtn,
-            { borderColor: colors.danger },
-            pressed && styles.deleteBtnPressed,
-          ]}
-        >
-          <Ionicons name="trash-outline" size={20} color={colors.danger} />
-          <SectionLabel text={t("Удалить заметку")} color={colors.danger} />
-        </Pressable>
-      ) : null}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   root: {
-    gap: 10,
-    padding: 16,
+    flex: 1,
+    paddingHorizontal: 16,
   },
+  scroll: { flex: 1 },
+  content: { gap: 10, paddingVertical: 8 },
   appBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -284,7 +303,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     fontSize: 15,
-    minHeight: 120,
   },
   createBtn: {
     flexDirection: 'row',

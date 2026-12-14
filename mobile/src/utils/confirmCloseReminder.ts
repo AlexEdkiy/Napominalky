@@ -1,40 +1,44 @@
 import { t } from '@/i18n'
 import { Alert } from 'react-native'
 
-import { nextOccurrence, type RecurrenceType } from '@/utils/recurrence'
+import { nextPendingOccurrence, type RecurrenceType } from '@/utils/recurrence'
 import { formatReminderChip } from '@/utils/datetime'
+import { snoozeUntil, type SnoozeInterval } from '@/utils/snooze'
 
-/** Минимум полей напоминания для текста подтверждения закрытия. */
 export interface ClosableReminder {
   recurrence: RecurrenceType
   remindAt: string
+  snoozedUntil?: string | null
 }
 
-/**
- * Текст подтверждения: для повторяющегося напоминания предупреждает, что
- * после закрытия в списке появится следующее вхождение (иначе закрытие
- * выглядит как «ничего не произошло» — карточка остаётся с новой датой).
- */
 export const closeReminderMessage = (reminder?: ClosableReminder): string | undefined => {
-  if (reminder === undefined || reminder.recurrence === 'none') return undefined
-  const next = nextOccurrence(reminder.recurrence, reminder.remindAt)
+  if (!reminder || reminder.recurrence === 'none') return undefined
+  const next = nextPendingOccurrence(reminder.recurrence, reminder.remindAt)
   if (next === null) return undefined
   return t("Напоминание повторяется: в списке появится следующее — {0}.", [formatReminderChip(next)])
 }
 
-/**
- * Подтверждение выполнения напоминания: нативный Alert «Закрыть напоминание?»
- * с кнопками «Отмена»/«Закрыть». onConfirm вызывается только по «Закрыть».
- * Для повторяющегося напоминания (передан reminder с recurrence != none)
- * в тексте — дата следующего вхождения. Используется в списке напоминаний
- * и на форме напоминания.
- */
+export const askSnooze = (reminder: ClosableReminder, save: (date: string) => void): void => {
+  const postpone = (interval: SnoozeInterval): void => {
+    // Откладывая заранее, нельзя переносить напоминание на более раннее время.
+    const scheduled = Date.parse(reminder.snoozedUntil ?? reminder.remindAt)
+    const base = new Date(Number.isFinite(scheduled) ? Math.max(Date.now(), scheduled) : Date.now())
+    save(snoozeUntil(interval, base))
+  }
+  Alert.alert(t("На сколько отложить?"), undefined, [
+    { text: t("Отмена"), style: 'cancel' },
+    { text: t("На 10 минут"), onPress: () => postpone('10m') },
+    { text: t("На час"), onPress: () => postpone('1h') },
+  ])
+}
+
 export const confirmCloseReminder = (
   onConfirm: () => void,
-  reminder?: ClosableReminder,
+  reminder: ClosableReminder,
+  onSnooze: (date: string) => void,
 ): void => {
-  Alert.alert(t("Закрыть напоминание?"), closeReminderMessage(reminder), [
-    { text: t("Отмена"), style: 'cancel' },
-    { text: t("Закрыть"), onPress: onConfirm },
-  ])
+  Alert.alert(t("Подтверждаете выполнение?"), closeReminderMessage(reminder), [
+    { text: t("Отложить"), onPress: () => askSnooze(reminder, onSnooze) },
+    { text: t("Подтверждаю"), onPress: onConfirm },
+  ], { cancelable: true })
 }

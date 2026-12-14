@@ -1,11 +1,10 @@
+import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
 import ReorderableItems from '@/components/lists/ReorderableItems'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -53,6 +52,7 @@ export default function ListDetailScreen() {
   }>()
   const listUuid = uuid ?? ''
   const { colors } = useTheme()
+  const { frameProps, overlap } = useKeyboardFrame()
   const { data: list, isLoading } = useShoppingList(listUuid)
   const { deleteList, setListStatus } = useShoppingLists()
   const { items, isLoading: itemsLoading, isError: itemsError, addItem, updateItem, deleteItem, checkItem, setItemStatus, reorderItems, incrementQuantity } =
@@ -173,7 +173,7 @@ export default function ListDetailScreen() {
     listType === 'tasks' ? t("Добавьте первую задачу") : t("Добавьте первый товар")
 
   return (
-    <View style={[styles.safeArea, { backgroundColor: colors.screenBg }]}>
+    <View {...frameProps} style={[styles.safeArea, { backgroundColor: colors.screenBg, paddingBottom: overlap }]}>
       {/* DEF-06: кастомная шапка — ← + название + «Удалить» */}
       <CustomHeader
         title={list.title}
@@ -187,9 +187,8 @@ export default function ListDetailScreen() {
         textPrimary={colors.textPrimary}
       />
 
-      <KeyboardAvoidingView
+      <View
         style={[styles.container, { backgroundColor: colors.screenBg }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ReorderableItems
           data={filtered}
@@ -292,7 +291,7 @@ export default function ListDetailScreen() {
           onSelect={handleSelectStatus}
           onClose={() => setStatusTarget(null)}
         />
-      </KeyboardAvoidingView>
+      </View>
     </View>
   )
 }

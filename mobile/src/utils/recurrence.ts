@@ -24,7 +24,7 @@ export const nextOccurrence = (
   recurrence: RecurrenceType,
   fromIso: string,
 ): string | null => {
-  if (recurrence === 'none') return null
+  if (recurrence === 'none' || !RECURRENCE_TYPES.includes(recurrence)) return null
 
   const date = new Date(fromIso)
   switch (recurrence) {
@@ -39,4 +39,27 @@ export const nextOccurrence = (
       break
   }
   return date.toISOString()
+}
+
+/** After completion skip missed slots, retaining the original local wall clock. */
+export function nextPendingOccurrence(
+  recurrence: RecurrenceType,
+  fromIso: string,
+  now = new Date(),
+): string | null {
+  if (recurrence === 'none' || !RECURRENCE_TYPES.includes(recurrence)) return null
+  const start = new Date(fromIso)
+  if (!Number.isFinite(start.getTime())) return null
+  if (recurrence === 'daily') {
+    const next = new Date(start)
+    next.setDate(start.getDate() + 1)
+    if (next > now) return next.toISOString()
+    next.setFullYear(now.getFullYear(), now.getMonth(), now.getDate())
+    next.setHours(start.getHours(), start.getMinutes(), start.getSeconds(), start.getMilliseconds())
+    if (next <= now) next.setDate(next.getDate() + 1)
+    return next.toISOString()
+  }
+  let next = nextOccurrence(recurrence, fromIso)
+  while (next && Date.parse(next) <= now.getTime()) next = nextOccurrence(recurrence, next)
+  return next
 }

@@ -1,14 +1,18 @@
+import { randomUUID } from 'expo-crypto'
+import { enqueueOutbox } from './outbox'
+import { toSnakeCaseKeys } from '../../utils/snakeCase'
 import { databaseScope } from '../databaseScope'
 import { activeRepository } from './activeRepository'
-import { and, asc, desc, between, eq, isNull, lt } from 'drizzle-orm'
+import { and, asc, desc, between, eq, isNull, like, lt } from 'drizzle-orm'
 import { db as defaultDb, type Database } from '../client'
 import { reminders, type ReminderRow } from '../schema/reminders'
-import { nextOccurrence, type RecurrenceType } from '../../utils/recurrence'
+import { nextPendingOccurrence, type RecurrenceType } from '../../utils/recurrence'
 import { BaseRepository, type SyncTable } from './baseRepo'
 import {
   cancelReminder,
   rescheduleReminder,
-  scheduleReminder,
+  DAILY_START,
+  canStartDaily,
   type SchedulableReminder,
 } from '../../services/notifications'
 
@@ -73,6 +77,7 @@ const toSchedulable = (reminder: Reminder): SchedulableReminder => ({
   title: reminder.title,
   notes: reminder.notes,
   remind_at: reminder.remindAt,
+  recurrence: reminder.recurrence,
   snoozed_until: reminder.snoozedUntil,
 })
 
@@ -127,8 +132,7 @@ export class RemindersRepository {
       calendarEventId: null,
     } as never)
     const reminder = toReminder(row as ReminderRow)
-    const nid = await scheduleReminder({ ...toSchedulable(reminder), scope: databaseScope(this.db) })
-    if (nid !== null) await this.setNotificationId(reminder.uuid, nid)
+    const nid = await this.refreshAlarm(row as ReminderRow)
     return { ...reminder, notificationId: nid }
   }
 
@@ -146,18 +150,15 @@ export class RemindersRepository {
     const current = await this.base.findById(uuid)
     if (current === null) return null
     const oldNotificationId = (current as ReminderRow).notificationId
+    if (patch.remindAt !== undefined && patch.remindAt !== current.remindAt) values.snoozedUntil = null
 
     const row = await this.base.update(uuid, values as never)
     if (row === null) return null
     const reminder = toReminder(row as ReminderRow)
 
-    // Перепланируем, только если изменилась дата срабатывания.
-    if (patch.remindAt === undefined) return reminder
-    const nid = await rescheduleReminder(
-      { ...toSchedulable(reminder), scope: databaseScope(this.db) },
-      oldNotificationId,
-    )
-    await this.setNotificationId(uuid, nid)
+    if (reminder.isCompleted || (patch.remindAt === undefined && patch.recurrence === undefined &&
+      patch.title === undefined && patch.notes === undefined)) return reminder
+    const nid = await this.refreshAlarm({ ...row as ReminderRow, notificationId: oldNotificationId })
     return { ...reminder, notificationId: nid }
   }
 
@@ -194,42 +195,41 @@ export class RemindersRepository {
     return rows.map(toReminder)
   }
 
-  /**
-   * Помечает напоминание выполненным (is_completed=1, completed_at=now).
-   * Для повторяющегося (recurrence != none) создаёт следующее вхождение
-   * отдельной записью с remind_at = nextOccurrence(remind_at). Возвращает
-   * исходное (выполненное) напоминание.
-   */
+  /** The completed row and its successor must survive together, including both outbox entries. */
   public async completeReminder(uuid: string): Promise<Reminder | null> {
-    const current = await this.base.findById(uuid)
-    if (current === null) return null
-    const row = current as ReminderRow
-
-    const completed = await this.base.update(uuid, {
-      isCompleted: 1,
-      completedAt: nowIso(),
-      notificationId: null,
-    } as never)
-    if (completed === null) return null
-
-    // Выполненное напоминание не должно сработать — отменяем уведомление.
-    await cancelReminder(row.notificationId)
-
-    const recurrence = row.recurrence as RecurrenceType
-    const nextRemindAt = nextOccurrence(recurrence, row.remindAt)
-    if (nextRemindAt !== null) {
-      await this.createReminder({
-        title: row.title,
-        remindAt: nextRemindAt,
-        notes: row.notes,
-        recurrence,
-        userId: row.userId,
-        sourceUuid: row.sourceUuid,
-        sourceType: row.sourceType,
+    const current = await this.base.findById(uuid) as ReminderRow | null
+    if (!current || current.isCompleted) return null
+    const updatedAt = nowIso()
+    const result = this.db.transaction((tx) => {
+      const [done] = tx.update(reminders)
+        .set({ isCompleted: 1, completedAt: updatedAt, notificationId: null, updatedAt })
+        .where(and(eq(reminders.uuid, uuid), eq(reminders.isCompleted, 0), isNull(reminders.deletedAt)))
+        .returning().all()
+      if (!done) return null
+      enqueueOutbox(tx, {
+        entityType: 'reminder', entityUuid: uuid, updatedAt,
+        operation: 'update', payload: toSnakeCaseKeys(done),
       })
-    }
-
-    return toReminder(completed as ReminderRow)
+      const source = { ...current, ...done }
+      const next = nextPendingOccurrence(source.recurrence as RecurrenceType, source.remindAt, new Date(updatedAt))
+      if (!next) return { done, successor: null }
+      const [successor] = tx.insert(reminders).values({
+        uuid: randomUUID(), updatedAt, isCompleted: 0, remindAt: next,
+        title: source.title, notes: source.notes, userId: source.userId,
+        recurrence: source.recurrence, isFavorite: source.isFavorite,
+        sourceUuid: source.sourceUuid, sourceType: source.sourceType,
+      }).returning().all()
+      if (!successor) throw new Error('reminder_successor_missing')
+      enqueueOutbox(tx, {
+        entityType: 'reminder', entityUuid: successor.uuid, updatedAt,
+        operation: 'create', payload: toSnakeCaseKeys(successor),
+      })
+      return { done, successor }
+    })
+    if (!result) return null
+    await cancelReminder(current.notificationId)
+    if (result.successor) await this.refreshAlarm(result.successor)
+    return toReminder(result.done)
   }
 
   /**
@@ -241,7 +241,7 @@ export class RemindersRepository {
     snoozedUntilIso: string,
   ): Promise<Reminder | null> {
     const current = await this.base.findById(uuid)
-    if (current === null) return null
+    if (current === null || current.isCompleted) return null
     const oldNotificationId = (current as ReminderRow).notificationId
 
     const row = await this.base.update(uuid, {
@@ -250,11 +250,7 @@ export class RemindersRepository {
     if (row === null) return null
     const reminder = toReminder(row as ReminderRow)
 
-    const nid = await rescheduleReminder(
-      { ...toSchedulable(reminder), scope: databaseScope(this.db) },
-      oldNotificationId,
-    )
-    await this.setNotificationId(uuid, nid)
+    const nid = await this.refreshAlarm({ ...row as ReminderRow, notificationId: oldNotificationId })
     return { ...reminder, notificationId: nid }
   }
 
@@ -301,8 +297,7 @@ export class RemindersRepository {
 
   /**
    * Переустанавливает локальные уведомления для всех активных (без tombstone),
-   * не выполненных напоминаний с будущей датой срабатывания (snoozed_until ??
-   * remind_at > now). Вызывается при старте приложения (FR-27/28): после
+   * ежедневных и будущих невыполненных напоминаний. Вызывается при старте приложения (FR-27/28): после
    * перезагрузки устройства/переустановки приложения системные alarm могли
    * быть потеряны — без этого прохода такие напоминания никогда не сработают.
    * Идемпотентна: старый notification_id (если был) отменяется перед
@@ -315,16 +310,65 @@ export class RemindersRepository {
       .where(and(isNull(reminders.deletedAt), eq(reminders.isCompleted, 0)))
 
     let rescheduledCount = 0
+    let failed = false
     for (const row of rows as ReminderRow[]) {
       const reminder = toReminder(row)
       const dateIso = reminder.snoozedUntil ?? reminder.remindAt
-      if (new Date(dateIso).getTime() <= now.getTime()) continue
+      if (reminder.recurrence !== 'daily' && new Date(dateIso).getTime() <= now.getTime()) continue
 
-      const nid = await rescheduleReminder({ ...toSchedulable(reminder), scope: databaseScope(this.db) }, reminder.notificationId)
-      await this.setNotificationId(reminder.uuid, nid)
-      if (nid !== null) rescheduledCount += 1
+      try {
+        if (await this.refreshAlarm(row)) rescheduledCount += 1
+      } catch {
+        // Keep restoring unrelated alarms even if the OS rejects this one.
+        failed = true
+      }
     }
+    if (failed) throw new Error('Some reminders could not be scheduled')
     return rescheduledCount
+  }
+
+  /** Pull may complete or remove a reminder while a recurring OS alarm is still live. */
+  public async refreshSyncedAlarm(uuid: string): Promise<void> {
+    const row = this.db.select().from(reminders).where(eq(reminders.uuid, uuid)).get()
+    if (row) await this.refreshAlarm(row)
+  }
+
+  /** A future first date cannot use DAILY until its local time is the next slot. */
+  public async resumeDailyAlarms(): Promise<void> {
+    const rows = this.db.select().from(reminders).where(and(
+      isNull(reminders.deletedAt), eq(reminders.isCompleted, 0), eq(reminders.recurrence, 'daily'),
+      like(reminders.notificationId, DAILY_START + '%'),
+    )).all()
+    const now = new Date()
+    const ready = rows.filter(row => canStartDaily(
+      new Date(row.remindAt), row.snoozedUntil ? new Date(row.snoozedUntil) : null, now,
+    ))
+    const results = await Promise.allSettled(ready.map(row => this.refreshAlarm(row)))
+    if (results.some(result => result.status === 'rejected')) throw new Error('Daily alarm restore failed')
+  }
+
+  private async refreshAlarm(row: ReminderRow): Promise<string | null> {
+    let id: string | null = null
+    if (row.deletedAt || row.isCompleted) {
+      if (!row.notificationId) return null
+      await cancelReminder(row.notificationId)
+    } else {
+      id = await rescheduleReminder(
+        { ...toSchedulable(toReminder(row)), scope: databaseScope(this.db) }, row.notificationId ?? null,
+      )
+    }
+    // A user could have edited the reminder while the native scheduler was running.
+    let saved = false
+    try {
+      const written = this.db.update(reminders).set({ notificationId: id }).where(and(
+        eq(reminders.uuid, row.uuid), eq(reminders.updatedAt, row.updatedAt),
+        row.notificationId == null ? isNull(reminders.notificationId) : eq(reminders.notificationId, row.notificationId),
+      )).returning({ uuid: reminders.uuid }).all()
+      saved = written.length > 0
+      return saved ? id : null
+    } finally {
+      if (!saved && id) await cancelReminder(id)
+    }
   }
 
   /**

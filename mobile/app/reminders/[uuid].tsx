@@ -6,7 +6,12 @@ import BaseButton from '@/components/common/BaseButton'
 import ReminderForm, { type ReminderFormValues } from '@/components/reminders/ReminderForm'
 import { useReminder, useReminders } from '@/hooks/useReminders'
 import { exportReminderToCalendar } from '@/services/systemCalendar'
-import { confirmCloseReminder } from '@/utils/confirmCloseReminder'
+import { askSnooze, confirmCloseReminder } from '@/utils/confirmCloseReminder'
+
+function leaveReminder(): void {
+  if (!router.canGoBack()) router.replace('/reminders-tab')
+  else router.back()
+}
 
 /**
  * Экспортирует сохранённое напоминание в календарь, при успехе передаёт
@@ -26,7 +31,7 @@ const exportAfterSave = async (
   Alert.alert(
     eventId ? t("Добавлено в календарь") : t("Не удалось"),
     eventId ? t("Напоминание экспортировано.") : t("Нет разрешения или произошла ошибка."),
-    [{ text: 'OK', onPress: () => router.back() }],
+    [{ text: 'OK', onPress: leaveReminder }],
   )
 }
 
@@ -35,7 +40,7 @@ export default function ReminderDetailScreen() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>()
   const reminderUuid = uuid ?? ''
   const { data: reminder, isLoading } = useReminder(reminderUuid)
-  const { updateReminder, deleteReminder, completeReminder, setCalendarEventId } = useReminders()
+  const { updateReminder, deleteReminder, completeReminder, snoozeReminder, setCalendarEventId } = useReminders()
 
   const handleSubmit = (values: ReminderFormValues): void => {
     updateReminder.mutate(
@@ -53,7 +58,7 @@ export default function ReminderDetailScreen() {
         onSuccess: () => {
           // Уже экспортированное напоминание форма не помечает на экспорт.
           if (!values.exportToCalendar) {
-            router.back()
+            leaveReminder()
             return
           }
           void exportAfterSave(values, (eventId) =>
@@ -70,7 +75,7 @@ export default function ReminderDetailScreen() {
       {
         text: t("Удалить"),
         style: 'destructive',
-        onPress: () => deleteReminder.mutate(reminderUuid, { onSuccess: () => router.back() }),
+        onPress: () => deleteReminder.mutate(reminderUuid, { onSuccess: leaveReminder }),
       },
     ])
   }
@@ -87,10 +92,16 @@ export default function ReminderDetailScreen() {
     )
   }
 
+  const busy = updateReminder.isPending || completeReminder.isPending || snoozeReminder.isPending || deleteReminder.isPending
+  const handleSnooze = (snoozedUntil: string): void => {
+    snoozeReminder.mutate({ uuid: reminderUuid, snoozedUntil }, { onSuccess: leaveReminder })
+  }
+
   const handleComplete = (): void => {
     confirmCloseReminder(
-      () => completeReminder.mutate(reminderUuid, { onSuccess: () => router.back() }),
+      () => completeReminder.mutate(reminderUuid, { onSuccess: leaveReminder }),
       reminder,
+      handleSnooze,
     )
   }
 
@@ -105,18 +116,22 @@ export default function ReminderDetailScreen() {
         exportedToCalendar: reminder.calendarEventId != null,
       }}
       submitLabel={t("Сохранить")}
-      isSaving={updateReminder.isPending}
+      isSaving={busy}
       onSubmit={handleSubmit}
       onDelete={confirmDelete}
-      onBack={() => router.back()}
+      onBack={leaveReminder}
       footer={
         !reminder.isCompleted ? (
           <View style={styles.extra}>
-            <BaseButton
-              label={t("Выполнить")}
-              onPress={handleComplete}
-              loading={completeReminder.isPending}
-            />
+            <View style={styles.action}>
+              <BaseButton label={t("Выполнить")} onPress={handleComplete}
+                disabled={busy} loading={completeReminder.isPending} />
+            </View>
+            <View style={styles.action}>
+              <BaseButton label={t("Отложить")} variant="secondary"
+                onPress={() => askSnooze(reminder, handleSnooze)}
+                disabled={busy} loading={snoozeReminder.isPending} />
+            </View>
           </View>
         ) : null
       }
@@ -128,5 +143,6 @@ const styles = StyleSheet.create({
   loader: { marginTop: 48 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   missing: { fontSize: 16, color: '#71717a' },
-  extra: { paddingTop: 4, gap: 12 },
+  extra: { flexDirection: 'row', gap: 8 },
+  action: { flex: 1 },
 })

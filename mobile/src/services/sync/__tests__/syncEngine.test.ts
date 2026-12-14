@@ -3,6 +3,8 @@ jest.mock('@/db/client', () => ({ get db() { return mockDb } }))
 jest.mock('@/api/syncApi', () => ({ syncApi: { pushChanges: jest.fn(), getChanges: jest.fn() } }))
 jest.mock('@/services/netStatus', () => ({ getIsOnline: jest.fn(async () => true) }))
 
+import * as Notifications from 'expo-notifications'
+import { reminders } from '@/db/schema/reminders'
 import { AxiosError, CanceledError } from 'axios'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -204,4 +206,31 @@ it('ignores a pause arriving after the account changed', async () => {
   })
   expect(await syncEngine.sync()).toMatchObject({ ok: false, error: 'sync_cancelled' })
   expect(useAuthStore.getState().syncEnabled).toBe(true)
+})
+
+it('applies a remote daily alarm and cancels it when completed on another device', async () => {
+  useSettingsStore.setState({ notificationsEnabled: true })
+  const schedule = jest.mocked(Notifications.scheduleNotificationAsync)
+  schedule.mockResolvedValueOnce('remote-alarm')
+  const record = {
+    uuid: 'remote-daily', title: 'Отчёт', notes: null,
+    remind_at: '2020-12-05T07:30:00Z', recurrence: 'daily', is_completed: false,
+    completed_at: null, snoozed_until: null, source_uuid: null, source_type: null,
+    created_at: '2020-12-04T10:00:00Z', updated_at: '2020-12-04T10:00:00Z', deleted_at: null,
+  }
+  const created = emptyPage()
+  created.data.reminders.push(record)
+  created.meta.cursor = 1
+  pull.mockResolvedValueOnce(created)
+  expect((await syncEngine.sync()).ok).toBe(true)
+  expect(schedule).toHaveBeenCalledWith(expect.objectContaining({ trigger: expect.objectContaining({ type: 'daily' }) }))
+  expect(mockDb.select().from(reminders).get()?.notificationId).toBe('remote-alarm')
+  const completed = emptyPage()
+  completed.data.reminders.push({ ...record, is_completed: true, updated_at: '2026-12-14T12:00:00Z' })
+  completed.meta.cursor = 2
+  pull.mockResolvedValueOnce(completed)
+  expect((await syncEngine.sync()).ok).toBe(true)
+  expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('remote-alarm')
+  expect(mockDb.select().from(reminders).get()?.notificationId).toBeNull()
+  expect(queue()).toEqual([])
 })

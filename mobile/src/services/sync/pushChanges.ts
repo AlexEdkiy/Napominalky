@@ -12,13 +12,21 @@ import { getDeviceName, getOrCreateDeviceUuid } from './syncMeta'
 const PUSH_BATCH_SIZE = 500
 
 /** Преобразует строку outbox в исходящее изменение для API. */
-const toChange = (row: SyncOutboxRow): SyncChange => ({
-  entity_type: row.entityType as SyncEntityType,
-  uuid: row.entityUuid,
-  operation: row.operation,
-  payload: JSON.parse(row.payload) as Record<string, unknown>,
-  updated_at: row.updatedAt,
-})
+const toChange = (row: SyncOutboxRow): SyncChange => {
+  const payload = JSON.parse(row.payload) as Record<string, unknown>
+  // Also strip device-local identifiers from entries queued by earlier versions.
+  if (row.entityType === 'reminder') {
+    delete payload['notification_id']
+    delete payload['calendar_event_id']
+  }
+  return {
+    entity_type: row.entityType as SyncEntityType,
+    uuid: row.entityUuid,
+    operation: row.operation,
+    payload,
+    updated_at: row.updatedAt,
+  }
+}
 
 /**
  * Удаляет только подтверждённые строки отправленного батча по их ID.

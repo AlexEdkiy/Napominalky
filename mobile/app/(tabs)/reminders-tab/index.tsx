@@ -42,7 +42,7 @@ export default function RemindersScreen(): React.JSX.Element {
   const { colors } = useTheme()
   const [segment, setSegment] = useState<ReminderSegment>('overdue')
   const [search, setSearch] = useState('')
-  const { reminders, isLoading, completeReminder } = useReminders({ status: 'pending' })
+  const { reminders, isLoading, completeReminder, snoozeReminder } = useReminders({ status: 'pending' })
 
   const now = new Date()
   const { overdue, planned } = splitByOverdue(filterByTitle(reminders, search), now)
@@ -63,7 +63,10 @@ export default function RemindersScreen(): React.JSX.Element {
 
   const handleComplete = (uuid: string): void => {
     const reminder = reminders.find((r) => r.uuid === uuid)
-    confirmCloseReminder(() => completeReminder.mutate(uuid), reminder)
+    if (!reminder || completeReminder.isPending || snoozeReminder.isPending) return
+    confirmCloseReminder(() => completeReminder.mutate(uuid), reminder, (snoozedUntil) => {
+      snoozeReminder.mutate({ uuid, snoozedUntil })
+    })
   }
 
   return (
@@ -96,7 +99,7 @@ export default function RemindersScreen(): React.JSX.Element {
           renderItem={({ item }) => (
             <ReminderListItem
               reminder={item}
-              overdueText={segment === 'overdue' ? overdueLabel(item.remindAt, now) : null}
+              overdueText={segment === 'overdue' ? overdueLabel(item.snoozedUntil ?? item.remindAt, now) : null}
               tone={segment === 'overdue' ? 'overdue' : 'planned'}
               onPress={handleOpen}
               onComplete={handleComplete}

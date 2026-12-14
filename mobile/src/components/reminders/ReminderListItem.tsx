@@ -63,7 +63,7 @@ const ReminderListItem: React.FC<ReminderListItemProps> = ({
               style={[styles.dateChip, { backgroundColor: toneSoftBg }]}
             >
               <Text style={[styles.dateChipText, { color: toneColor }]}>
-                {formatReminderChip(reminder.remindAt)}
+                {formatReminderChip(reminder.snoozedUntil ?? reminder.remindAt)}
               </Text>
             </View>
           </View>

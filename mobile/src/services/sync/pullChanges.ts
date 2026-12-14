@@ -11,7 +11,11 @@ import { getLastPulledRevision } from './syncMeta'
  * applyChanges сам сдвигает курсор last_pulled_revision = meta.cursor.
  * Неверный курсор или отсутствие прогресса при has_more означает незавершённый обмен.
  */
-export const pullChanges = async (db: Database = defaultDb, session?: SyncSession): Promise<void> => {
+export const pullChanges = async (
+  db: Database = defaultDb,
+  session?: SyncSession,
+  refreshAlarm?: (uuid: string) => Promise<void>,
+): Promise<void> => {
   session?.assertActive()
   let since = await getLastPulledRevision(db)
 
@@ -31,6 +35,13 @@ export const pullChanges = async (db: Database = defaultDb, session?: SyncSessio
       session?.assertActive()
       // Ошибка драйвера может содержать SQL и пользовательские данные.
       throw new Error('sync_page_failed')
+    }
+    // Only touch OS alarms after the page and its cursor have committed.
+    if (refreshAlarm) {
+      for (const reminder of response.data.reminders) {
+        session?.assertActive()
+        await refreshAlarm(reminder.uuid)
+      }
     }
     if (!more) return
     since = cursor
