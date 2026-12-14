@@ -10,7 +10,8 @@ from localize import Translator, render_page, render_sitemap, validate_urls
 
 SOURCE = Path(__file__).resolve().parents[1]
 MESSAGES = json.loads((SOURCE / 'locales/en.json').read_text())
-ANDROID = json.loads((SOURCE / 'android-release.json').read_text())['filename']
+RELEASE = json.loads((SOURCE / 'android-release.json').read_text())
+ANDROID = RELEASE['filename']
 RU = 'https://www.napominalky.ru/'
 
 
@@ -36,6 +37,7 @@ class LocalizationTests(unittest.TestCase):
             html = self.render(lang)
             header = html.split('<header', 1)[1].split('</header>', 1)[0]
             start = html.split('id="start"', 1)[1].split('</section>', 1)[0]
+            self.assertIn(f"APK {RELEASE['version']} ·", start)
             for section in (header, start):
                 self.assertIn(f'href="/downloads/{ANDROID}" download', section)
                 self.assertIn(label, section)

@@ -8,7 +8,7 @@
 
 Канонический адрес — https://www.napominalky.ru/, apex перенаправляется на www.
 Вход/регистрация ведут на lk.napominalky.ru. Гость и офлайн относятся к Android;
-в шапке и внизу страницы можно скачать проверенный APK MOB-82 1.0.12 (56).
+в шапке и внизу страницы можно скачать проверенный APK MOB-83 1.0.13 (57).
 При сборке имя файла для обеих ссылок берётся из `android-release.json`.
 Ссылки работают без JavaScript. Сам APK не хранится в Git.
 Демо не обращается к API, не сохраняет записи и не отправляет их в Telegram.
@@ -36,7 +36,7 @@ Canonical, OpenGraph, hreflang и sitemap генерируются для выб
 python3 landing/build.py --mode english --en-url https://example.com/ \
   --ru-url https://www.napominalky.ru/ \
   --output /tmp/napominalky-english-build \
-  --apk /home/vselug/workspace/Napominalky-artifacts/ops28-20261214/napominalky-1.0.12-56.apk
+  --apk /home/vselug/workspace/Napominalky-artifacts/ops30-20261214/napominalky-1.0.13-57.apk
 ```
 
 При выборе .com нужны его реальный адрес, DNS/TLS и отдельный vhost/контейнер;
@@ -44,8 +44,8 @@ python3 landing/build.py --mode english --en-url https://example.com/ \
 на двуязычную `.ru`-площадку. Междоменные hreflang и переключатель на русской площадке
 обновить одновременно с будущим переносом EN: собрать RU с `--mode russian`
 и теми же `--ru-url` / `--en-url`. В обеих сборках x-default остаётся RU,
-а robots/sitemap перечисляют только страницы своего домена. Кабинет и APK этим переводом
-не локализуются: их текущие адреса сохранены.
+а robots/sitemap перечисляют только страницы своего домена. Английские ссылки на вход, регистрацию и кабинет
+передают `lang=en`. Обе версии сайта предлагают один APK.
 
 ## Сборка
 
@@ -53,12 +53,12 @@ python3 landing/build.py --mode english --en-url https://example.com/ \
 
 ```bash
 python3 landing/build.py \
-  --output /home/vselug/workspace/Napominalky-artifacts/ops28-20261214/site-build \
-  --apk /home/vselug/workspace/Napominalky-artifacts/ops28-20261214/napominalky-1.0.12-56.apk
+  --output /home/vselug/workspace/Napominalky-artifacts/ops30-20261214/site-build \
+  --apk /home/vselug/workspace/Napominalky-artifacts/ops30-20261214/napominalky-1.0.13-57.apk
 python3 deploy/landing/prepare.py --ref HEAD \
-  --root /home/vselug/workspace/Napominalky-artifacts/ops28-20261214/releases \
-  --release-id landing-web78-20261214 \
-  --content /home/vselug/workspace/Napominalky-artifacts/ops28-20261214/site-build
+  --root /home/vselug/workspace/Napominalky-artifacts/ops30-20261214/releases \
+  --release-id landing-web79-20261214 \
+  --content /home/vselug/workspace/Napominalky-artifacts/ops30-20261214/site-build
 ```
 
 Выходной каталог должен быть новым. Сборщик сверяет размер/SHA-256 APK.
