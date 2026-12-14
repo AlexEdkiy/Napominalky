@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Models\Device;
 use App\Models\Note;
 use App\Models\Reminder;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
+use App\Models\SyncConflict;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
@@ -29,7 +32,7 @@ use Laravel\Sanctum\Sanctum;
 /**
  * Строит тело push-запроса с произвольным набором изменений.
  *
- * @param list<array<string, mixed>> $changes
+ * @param  list<array<string, mixed>>  $changes
  * @return array<string, mixed>
  */
 function robustPushBody(array $changes, ?string $deviceUuid = null): array
@@ -44,7 +47,7 @@ function robustPushBody(array $changes, ?string $deviceUuid = null): array
 /**
  * Строит одно изменение для push-батча (вариант для тестов робастности).
  *
- * @param array<string, mixed> $payload
+ * @param  array<string, mixed>  $payload
  * @return array<string, mixed>
  */
 function robustChange(
@@ -208,7 +211,7 @@ it('handles camelCase remindAt and isCompleted in reminder payload', function ()
 
     $reminder = Reminder::where('uuid', $uuid)->firstOrFail();
     expect($reminder->remind_at)->not->toBeNull()
-        ->and($reminder->remind_at->toISOString())->toBe(\Carbon\CarbonImmutable::parse($remindAt)->toISOString())
+        ->and($reminder->remind_at->toISOString())->toBe(CarbonImmutable::parse($remindAt)->toISOString())
         ->and($reminder->is_completed)->toBeFalse();
 });
 
@@ -243,54 +246,76 @@ it('applies the whole batch including a null-title note, pull returns both recor
 });
 
 // ---------------------------------------------------------------------------
-// Баг 3 (REVIEW-1 / DEV-23): пункт-сирота — shopping_list_uuid не резолвится
-// (чужой/неизвестный список). Раньше INSERT с shopping_list_id = NULL валил
-// всю push-транзакцию 500, и клиент бесконечно ретраил тот же outbox.
+// DEV-27: v1 снимает с очереди весь подтверждённый пакет.
 // ---------------------------------------------------------------------------
 
-it('skips an orphan shopping_list_item (unknown parent uuid) without 500, applies the rest of the batch', function (): void {
+it('rolls back the batch when an item cannot be linked to an owned list', function (): void {
     $user = User::factory()->create();
     Sanctum::actingAs($user);
+    $existing = Note::factory()->for($user)->create(['updated_at' => '2026-06-02 12:00:00']);
+    $foreign = ShoppingList::factory()->create();
+    $item = (string) Str::uuid();
+    $note = (string) Str::uuid();
+    $error = null;
 
-    $orphanUuid = (string) Str::uuid();
-    $noteUuid = (string) Str::uuid();
+    foreach ([(string) Str::uuid(), $foreign->uuid, 'malformed', null] as $parent) {
+        $response = $this->postJson('/api/v1/sync/push', robustPushBody([
+            robustChange('note', $existing->uuid, ['title' => 'Older'], 'update'),
+            robustChange('note', $note, ['title' => 'Pending']),
+            robustChange('shopping_list_item', $item, ['shoppingListUuid' => $parent, 'name' => 'Pending']),
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['changes'])->assertJsonMissingPath('data.applied');
 
-    $response = $this->postJson('/api/v1/sync/push', robustPushBody([
-        robustChange('shopping_list_item', $orphanUuid, [
-            'shopping_list_uuid' => (string) Str::uuid(), // на сервере такого списка нет
-            'name' => 'Orphan item',
-            'category' => 'products',
-            'is_checked' => false,
-            'position' => 0,
-        ]),
-        robustChange('note', $noteUuid, ['title' => 'Survives', 'body' => null]),
-    ]));
-
-    $response->assertOk();
-
-    expect(ShoppingListItem::query()->where('uuid', $orphanUuid)->exists())->toBeFalse()
-        ->and(Note::query()->where('uuid', $noteUuid)->exists())->toBeTrue();
+        $error ??= $response->json('errors.changes');
+        expect($response->json('errors.changes'))->toBe($error)
+            ->and(SyncConflict::count())->toBe(0)
+            ->and(Device::count())->toBe(0)
+            ->and(Note::withTrashed()->where('uuid', $note)->exists())->toBeFalse()
+            ->and(ShoppingListItem::withTrashed()->where('uuid', $item)->exists())->toBeFalse();
+    }
 });
 
-it('skips an orphan shopping_list_item whose parent belongs to another user', function (): void {
-    $stranger = User::factory()->create();
-    $foreignList = ShoppingList::factory()->for($stranger)->create();
-
+it('requires a list on insert but permits partial edits and links to owned soft-deleted lists', function (): void {
     $user = User::factory()->create();
     Sanctum::actingAs($user);
-
+    $list = ShoppingList::factory()->for($user)->create();
+    $list->delete();
     $uuid = (string) Str::uuid();
 
-    $this->postJson('/api/v1/sync/push', robustPushBody([
-        robustChange('shopping_list_item', $uuid, [
-            'shopping_list_uuid' => $foreignList->uuid,
-            'name' => 'Sneaky',
-            'category' => 'other',
-            'is_checked' => false,
-            'position' => 0,
-        ]),
-    ]))->assertOk();
+    $push = fn (array $payload) => $this->postJson('/api/v1/sync/push', robustPushBody([
+        robustChange('shopping_list_item', $uuid, $payload, 'update'),
+    ]));
+    $push(['name' => 'Pending'])->assertUnprocessable();
+    $push(['name' => 'First', 'shopping_list_uuid' => $list->uuid])->assertOk();
+    $push(['name' => 'Second'])->assertOk()->assertJsonPath('data.applied', [$uuid]);
+    $push(['name' => 'Lost', 'shopping_list_uuid' => (string) Str::uuid()])->assertUnprocessable();
+    $push(['name' => 'Lost', 'shopping_list_uuid' => null])->assertUnprocessable();
 
-    expect(ShoppingListItem::query()->where('uuid', $uuid)->exists())->toBeFalse()
-        ->and($foreignList->items()->count())->toBe(0);
+    $item = ShoppingListItem::where('uuid', $uuid)->firstOrFail();
+    expect($item->name)->toBe('Second')->and($item->shopping_list_id)->toBe($list->id);
+});
+
+it('only acknowledges a child tombstone when it can be saved and protects it against stale creates', function (): void {
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+    $list = ShoppingList::factory()->for($user)->create();
+    $uuid = (string) Str::uuid();
+    $push = fn (array $payload, string $op = 'delete') => $this->postJson('/api/v1/sync/push', robustPushBody([
+        robustChange('shopping_list_item', $uuid, $payload, $op, $op === 'delete' ? '2026-06-03' : '2026-06-01'),
+    ]));
+
+    $push(['name' => 'Milk', 'shopping_list_uuid' => (string) Str::uuid()])->assertUnprocessable();
+    $push(['shopping_list_uuid' => $list->uuid])->assertUnprocessable();
+    $payload = ['name' => 'Milk', 'shopping_list_uuid' => $list->uuid];
+    $push($payload)->assertOk()->assertJsonPath('data.applied', [$uuid]);
+    $push($payload, 'create')->assertOk()->assertJsonPath('data.applied', [])->assertJsonCount(1, 'data.conflicts');
+
+    expect(ShoppingListItem::onlyTrashed()->where('uuid', $uuid)->count())->toBe(1);
+});
+
+it('rejects an incomplete reminder snapshot before writing a tombstone', function (): void {
+    Sanctum::actingAs(User::factory()->create());
+    $this->postJson('/api/v1/sync/push', robustPushBody([
+        robustChange('reminder', (string) Str::uuid(), ['title' => 'Later', 'remindAt' => 'bad-date'], 'delete'),
+    ]))->assertUnprocessable()->assertJsonValidationErrors(['changes']);
+    expect(Reminder::withTrashed()->count())->toBe(0);
 });

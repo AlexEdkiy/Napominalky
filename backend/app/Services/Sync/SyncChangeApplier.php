@@ -14,6 +14,8 @@ use App\Models\User;
 use App\Services\ShoppingList\ListScheduleResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Применяет одно клиентское изменение к серверной записи (upsert/tombstone).
@@ -44,18 +46,11 @@ final class SyncChangeApplier
     /**
      * Создаёт новую запись из изменения (operation create/update/delete).
      * Для delete сразу ставит tombstone (deleted_at = updated_at).
-     *
-     * Delete неизвестного сервером uuid с пустым payload — no-op: записи,
-     * которую нужно «надгробить», на сервере никогда не было, а вставить
-     * tombstone с NULL в NOT NULL доменных колонках нельзя. Возвращается null
-     * (изменение считается применённым, но строка не создаётся).
-     *
-     * @return Model|null созданная модель, либо null для no-op delete
      */
-    public function create(User $user, SyncChangeData $change): ?Model
+    public function create(User $user, SyncChangeData $change): Model
     {
-        if ($change->operation === 'delete' && $change->payload === []) {
-            return null;
+        if ($change->operation === 'delete') {
+            $this->requireTombstoneSnapshot($change);
         }
 
         $class = SyncEntities::modelFor($change->entityType);
@@ -65,22 +60,6 @@ final class SyncChangeApplier
         $model->uuid = $change->uuid;
         $model->user_id = $user->id;
         $this->fillFields($user, $model, $change);
-
-        // Комментарий-сирота: родительский пункт не резолвится (чужой/удалён
-        // hard) — shopping_list_item_id остался NULL, а FK NOT NULL. Пропускаем
-        // change (no-op), иначе INSERT валит всю push-транзакцию 500. В норме
-        // FIFO-outbox гарантирует, что родитель уже на сервере.
-        if ($model instanceof ShoppingListItemComment && $model->shopping_list_item_id === null) {
-            return null;
-        }
-
-        // Пункт-сирота (REVIEW-1 / DEV-23): shopping_list_uuid отсутствует, чужой
-        // или неизвестный — shopping_list_id остался NULL при NOT NULL FK.
-        // Тот же no-op, иначе одна запись валит батч 500 и клиент бесконечно
-        // ретраит весь outbox (push и pull устройства блокируются навсегда).
-        if ($model instanceof ShoppingListItem && $model->shopping_list_id === null) {
-            return null;
-        }
 
         // created_at не входит в whitelist payload, а persist() отключает
         // авто-timestamps (ради LWW updated_at), поэтому для НОВОЙ записи
@@ -95,6 +74,21 @@ final class SyncChangeApplier
         $this->recalculateParent($model);
 
         return $model;
+    }
+
+    /** Без снимка нельзя сохранить версию удаления неизвестной записи для LWW. */
+    private function requireTombstoneSnapshot(SyncChangeData $change): void
+    {
+        $rules = match ($change->entityType) {
+            'note', 'shopping_list' => ['title' => 'present|string|max:255'],
+            'shopping_list_item' => ['name' => 'present|string|max:255'],
+            'shopping_list_item_comment' => ['author_name' => 'present|string|max:255', 'body' => 'present|string'],
+            'reminder' => ['title' => 'present|string|max:255', 'remind_at' => 'required|date'],
+        };
+
+        if (validator($change->payload, $rules)->fails()) {
+            throw ValidationException::withMessages(['changes' => 'Недостаточно данных для сохранения удаления.']);
+        }
     }
 
     /**
@@ -275,7 +269,9 @@ final class SyncChangeApplier
         $model->timestamps = false;
 
         try {
-            $model->save();
+            if (! $model->save()) {
+                throw new RuntimeException('Sync write was cancelled.');
+            }
         } finally {
             $model->timestamps = $original;
         }

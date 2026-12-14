@@ -65,11 +65,8 @@ final class SyncPushService
                         throw ValidationException::withMessages(['changes' => 'Невозможно применить изменения.']);
                     }
                     $model = $this->applier->create($user, $change);
+                    $maxRevision = max($maxRevision, (int) $model->server_revision);
                     $applied[] = $change->uuid;
-
-                    if ($model !== null) {
-                        $maxRevision = max($maxRevision, (int) $model->server_revision);
-                    }
 
                     continue;
                 }
