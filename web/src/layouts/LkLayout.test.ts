@@ -106,9 +106,8 @@ describe('LkLayout', () => {
       meta: { current_page: 1, last_page: 1, per_page: 1, total: 0 },
       links: { first: null, last: null, prev: null, next: null },
     })
-    vi.mocked(syncApi.fetchChanges).mockResolvedValue({
-      data: { notes: [], shopping_lists: [], shopping_list_items: [], reminders: [] },
-      meta: { cursor: 0, has_more: false },
+    vi.mocked(syncApi.fetchStatus).mockResolvedValue({
+      sync_enabled: true, cursor: 0,
     })
   })
 
@@ -389,7 +388,7 @@ describe('LkLayout', () => {
     expect(wrapper.find('.lk-sidebar__brand-subtitle').text()).toBe('Личный кабинет')
     expect(wrapper.find('.lk-sidebar__divider').exists()).toBe(true)
     expect(wrapper.find('.lk-sidebar__create').text()).toContain('Создать')
-    expect(wrapper.find('.lk-sidebar__sync-label').text()).toBe('Синхронизация с сервером')
+    expect(wrapper.find('.lk-sidebar__sync-label').text()).toBe('Обмен с устройствами')
     expect(wrapper.find('.lk-sidebar__user-name').text()).toBe(user.name)
     expect(wrapper.find('.lk-sidebar__user-email').text()).toBe(user.email)
 
@@ -434,15 +433,23 @@ describe('LkLayout', () => {
     vi.unstubAllGlobals()
   })
 
+  it('shows a paused account without claiming device sync succeeded', async () => {
+    stubMatchMedia(true)
+    vi.mocked(syncApi.fetchStatus).mockResolvedValue({ sync_enabled: false, cursor: null })
+    const wrapper = await mountLayout()
+    await vi.waitFor(() => expect(wrapper.find('.lk-sidebar__sync-status').text()).toBe('Обмен выключен'))
+    expect(useAuthStore().user?.sync_enabled).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
   it('animates the sync meter while a sync is in flight and shows an idle status once it settles', async () => {
     stubMatchMedia(true)
     let resolveSync: (() => void) | undefined
-    vi.mocked(syncApi.fetchChanges).mockReturnValue(
+    vi.mocked(syncApi.fetchStatus).mockReturnValue(
       new Promise((resolve) => {
         resolveSync = () =>
           resolve({
-            data: { notes: [], shopping_lists: [], shopping_list_items: [], reminders: [] },
-            meta: { cursor: 1, has_more: false },
+            sync_enabled: true, cursor: 1,
           })
       }),
     )
@@ -450,13 +457,13 @@ describe('LkLayout', () => {
     const wrapper = await mountLayout()
 
     expect(wrapper.find('.lk-sidebar__sync').classes()).toContain('lk-sidebar__sync--syncing')
-    expect(wrapper.find('.lk-sidebar__sync-status').text()).toBe('Синхронизация…')
+    expect(wrapper.find('.lk-sidebar__sync-status').text()).toBe('Обновление…')
 
     resolveSync?.()
     await vi.waitFor(() =>
       expect(wrapper.find('.lk-sidebar__sync').classes()).not.toContain('lk-sidebar__sync--syncing'),
     )
-    expect(wrapper.find('.lk-sidebar__sync-status').text()).toContain('Синхронизировано')
+    expect(wrapper.find('.lk-sidebar__sync-status').text()).toContain('Обновлено')
 
     vi.unstubAllGlobals()
   })
@@ -468,10 +475,10 @@ describe('LkLayout', () => {
       expect(wrapper.find('.lk-sidebar__sync').classes()).not.toContain('lk-sidebar__sync--syncing'),
     )
 
-    vi.mocked(syncApi.fetchChanges).mockClear()
+    vi.mocked(syncApi.fetchStatus).mockClear()
     await wrapper.find('.lk-sidebar__sync').trigger('click')
 
-    expect(syncApi.fetchChanges).toHaveBeenCalledWith(0)
+    expect(syncApi.fetchStatus).toHaveBeenCalledWith()
 
     vi.unstubAllGlobals()
   })
@@ -486,11 +493,11 @@ describe('LkLayout', () => {
     // Снимаем троттлинг «раз в 30 сек» — как будто последняя синхронизация
     // была давно (тест не должен зависеть от реального времени).
     useSyncMeter().lastSyncedAt.value = null
-    vi.mocked(syncApi.fetchChanges).mockClear()
+    vi.mocked(syncApi.fetchStatus).mockClear()
 
     document.dispatchEvent(new Event('visibilitychange'))
 
-    expect(syncApi.fetchChanges).toHaveBeenCalledWith(0)
+    expect(syncApi.fetchStatus).toHaveBeenCalledWith()
 
     wrapper.unmount()
     vi.unstubAllGlobals()
@@ -505,11 +512,11 @@ describe('LkLayout', () => {
 
     // Синхронизация при монтировании только что прошла (lastSyncedAt свежий) —
     // немедленный повторный «visible» не должен дёргать API.
-    vi.mocked(syncApi.fetchChanges).mockClear()
+    vi.mocked(syncApi.fetchStatus).mockClear()
 
     document.dispatchEvent(new Event('visibilitychange'))
 
-    expect(syncApi.fetchChanges).not.toHaveBeenCalled()
+    expect(syncApi.fetchStatus).not.toHaveBeenCalled()
 
     wrapper.unmount()
     vi.unstubAllGlobals()
@@ -545,7 +552,7 @@ vi.mock('@/api/notesApi', () => ({
 
 vi.mock('@/api/syncApi', () => ({
   syncApi: {
-    fetchChanges: vi.fn(),
+    fetchStatus: vi.fn(),
     fetchConflicts: vi.fn(),
   },
 }))

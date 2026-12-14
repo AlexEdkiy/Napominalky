@@ -32,7 +32,8 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            'sync_enabled' => false,
+            // Same default as the production schema since 2026_06_18_113335.
+            'sync_enabled' => true,
             'is_admin' => false,
             'remember_token' => Str::random(10),
         ];

@@ -10,7 +10,7 @@ uses(Tests\TestCase::class, RefreshDatabase::class);
 
 it('enables sync when called with true', function (): void {
     $user = User::factory()->create(['sync_enabled' => false]);
-    $action = new ToggleSyncAction();
+    $action = app(ToggleSyncAction::class);
 
     $result = $action($user, true);
 
@@ -20,7 +20,7 @@ it('enables sync when called with true', function (): void {
 
 it('disables sync when called with false', function (): void {
     $user = User::factory()->syncEnabled()->create();
-    $action = new ToggleSyncAction();
+    $action = app(ToggleSyncAction::class);
 
     $result = $action($user, false);
 
@@ -30,7 +30,7 @@ it('disables sync when called with false', function (): void {
 
 it('returns the updated user model', function (): void {
     $user = User::factory()->create(['sync_enabled' => false]);
-    $action = new ToggleSyncAction();
+    $action = app(ToggleSyncAction::class);
 
     $result = $action($user, true);
 
@@ -40,7 +40,7 @@ it('returns the updated user model', function (): void {
 
 it('persists the change to the database', function (): void {
     $user = User::factory()->create(['sync_enabled' => false]);
-    $action = new ToggleSyncAction();
+    $action = app(ToggleSyncAction::class);
 
     $action($user, true);
 

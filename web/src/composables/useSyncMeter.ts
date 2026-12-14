@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 
+import { useAuthStore } from '@/stores/authStore'
 import { syncApi } from '@/api/syncApi'
 import { useLkForms } from '@/composables/useLkForms'
 
@@ -25,22 +26,20 @@ function bumpSectionVersions(): void {
   notifyReminderSaved()
 }
 
-/**
- * Запускает лёгкий delta-pull (`GET /sync/changes`, от начала истории) как
- * статус-пул для индикатора синхронизации, а при успехе бампит версии
- * разделов, чтобы открытый раздел перезагрузил свежие данные. Не бросает
- * ошибку наружу — при сбое просто фиксирует сообщение в `error` и возвращает
- * метр в состояние покоя. Повторный вызов, пока предыдущий ещё выполняется,
- * игнорируется.
- */
-async function runSync(): Promise<void> {
+// Обновление кабинета остаётся доступным при выключенном обмене с устройствами.
+async function runSync(auth: ReturnType<typeof useAuthStore>): Promise<void> {
   if (isSyncing.value) {
     return
   }
   isSyncing.value = true
   error.value = null
   try {
-    await syncApi.fetchChanges(0)
+    const { token, user } = auth
+    const status = await syncApi.fetchStatus()
+    if (auth.token !== token) return
+    if (user && auth.user === user && user.sync_enabled !== status.sync_enabled) {
+      auth.setUser({ ...user, sync_enabled: status.sync_enabled })
+    }
     lastSyncedAt.value = new Date()
     bumpSectionVersions()
   } catch (e) {
@@ -66,5 +65,6 @@ export function resetSyncMeterForTests(): void {
  * прогресс-бара, `lastSyncedAt` — временем последней успешной синхронизации.
  */
 export function useSyncMeter() {
-  return { isSyncing, lastSyncedAt, error, runSync }
+  const auth = useAuthStore()
+  return { isSyncing, lastSyncedAt, error, runSync: () => runSync(auth) }
 }

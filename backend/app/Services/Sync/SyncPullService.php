@@ -46,6 +46,7 @@ final class SyncPullService
 
     private function page(User $user, int $since, int $limit): array
     {
+        $this->guard->requireSyncEnabled($user->id);
         $candidates = $this->collectCandidates($user, $since, $limit);
 
         usort($candidates, static fn (Model $a, Model $b): int => $a->server_revision <=> $b->server_revision);

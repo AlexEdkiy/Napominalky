@@ -1,15 +1,15 @@
 import { computed, ref } from 'vue'
 
 import { syncApi } from '@/api/syncApi'
-import type { SyncChangesMeta, SyncConflict } from '@/types/sync'
+import type { SyncStatus, SyncConflict } from '@/types/sync'
 
 /**
  * Инкапсулирует состояние раздела синхронизации в ЛК: список спорных записей
- * (только просмотр — resolve-эндпоинта на бэке нет) и статус delta-pull.
+ * (только просмотр — resolve-эндпоинта на бэке нет) и статус аккаунта.
  */
 export function useSync() {
   const conflicts = ref<SyncConflict[]>([])
-  const status = ref<SyncChangesMeta | null>(null)
+  const status = ref<SyncStatus | null>(null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
 
@@ -34,14 +34,9 @@ export function useSync() {
     }
   }
 
-  /**
-   * Подтягивает статус синхронизации (последний серверный курсор) через
-   * delta-pull от начала истории. Ошибку не выбрасывает — статус опционален.
-   */
   async function loadStatus(): Promise<void> {
     try {
-      const response = await syncApi.fetchChanges(0)
-      status.value = response.meta
+      status.value = await syncApi.fetchStatus()
     } catch (e) {
       resolveError(e)
     }

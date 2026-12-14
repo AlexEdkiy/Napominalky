@@ -22,8 +22,9 @@ export function useSettings() {
     isSyncLoading.value = true
     syncError.value = null
     try {
+      const token = auth.token
       const updatedUser = await settingsApi.toggleSync(enabled)
-      auth.setUser(updatedUser)
+      if (auth.token === token) auth.setUser(updatedUser)
     } catch (e) {
       syncError.value = e instanceof Error ? e.message : 'Не удалось изменить настройку синхронизации'
     } finally {
