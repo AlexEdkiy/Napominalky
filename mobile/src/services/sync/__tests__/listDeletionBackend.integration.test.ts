@@ -44,7 +44,13 @@ const http = <T,>(path: string, method = 'GET', body?: unknown): Promise<T> => {
       let text = ''
       res.on('data', (chunk: Buffer) => { text += chunk.toString() })
       res.on('end', () => {
-        if ((res.statusCode ?? 500) >= 400) { reject(new Error(`HTTP ${res.statusCode}: ${text}`)); return }
+        if ((res.statusCode ?? 500) >= 400) {
+          reject(Object.assign(new Error(`HTTP ${res.statusCode}`), {
+            isAxiosError: res.statusCode === 403,
+            response: { status: res.statusCode, data: res.statusCode === 403 ? JSON.parse(text) : null },
+          }))
+          return
+        }
         resolve(JSON.parse(text) as T)
       })
     })
@@ -110,6 +116,38 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
     await pullChanges(fixture.db)
     expect(await getLastPulledRevision(fixture.db)).toBe(last)
     expect(queued()).toEqual([])
+  }, 30000)
+
+  it('MOB-80 keeps SQLite and outbox while the web pauses sync and resumes after profile refresh', async () => {
+    const notes = new NotesRepository(fixture.db)
+    await pullChanges(fixture.db)
+    const start = await getLastPulledRevision(fixture.db)
+    const local = await notes.createNote({ title: 'Offline while paused', body: 'Keep my draft' })
+    const pending = queued()
+    const toggle = (enabled: boolean) => http('/settings/sync', 'PATCH', { sync_enabled: enabled })
+    await toggle(false)
+    try {
+      expect(await syncEngine.sync()).toEqual({ ok: false, error: 'sync_disabled' })
+      expect(queued()).toEqual(pending)
+      expect(await getLastPulledRevision(fixture.db)).toBe(start)
+      expect(await getLastSyncedAt(fixture.db)).toBeNull()
+      expect(await notes.getNoteByUuid(local.uuid)).toMatchObject({ body: 'Keep my draft' })
+      expect(await syncEngine.sync({ force: true })).toEqual({ ok: false, error: 'sync_disabled' })
+      expect(send).toHaveBeenCalledTimes(1)
+      await expect(http('/sync/changes?since=0')).rejects.toThrow('HTTP 403')
+      const status = await http<{ data: { sync_enabled: boolean } }>('/sync/status')
+      expect(status.data).toEqual({ sync_enabled: false, cursor: null })
+      await http('/notes', 'POST', { title: 'In the browser', body: 'REST remains open' })
+    } finally {
+      await toggle(true)
+    }
+    await useAuthStore.getState().rehydrateUser(async () =>
+      (await http<{ data: import('@/types/auth').User }>('/auth/me')).data)
+    expect(await syncEngine.sync()).toMatchObject({ ok: true, pushed: 1 })
+    expect(queued()).toEqual([])
+    expect((await notes.listNotes()).some(row => row.title === 'In the browser')).toBe(true)
+    const server = await http<SyncChangesResponse>('/sync/changes?since=0')
+    expect(server.data.notes.filter(row => row.uuid === local.uuid)).toMatchObject([{ body: 'Keep my draft' }])
   }, 30000)
 
   it('MOB-79 resumes at the committed page after SQLite failure and database reopen', async () => {

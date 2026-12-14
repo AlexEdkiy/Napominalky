@@ -93,13 +93,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const token = get().token
     if (token === null) return
     if (profileRequest?.token === token) return profileRequest.promise
+    const previous = get().user
+    const previousSync = get().syncEnabled
     const request = { token, promise: Promise.resolve() }
     profileRequest = request
     set({ profileLoading: true, profileError: null })
     request.promise = (async () => {
       try {
         const user = await fetchUser()
-        if (get().token === token) set({ user, syncEnabled: user.sync_enabled })
+        // A newer profile or a server pause may have arrived while GET /auth/me was pending.
+        if (get().token === token && get().user === previous && get().syncEnabled === previousSync) {
+          set({ user, syncEnabled: user.sync_enabled })
+        }
       } catch {
         if (get().token === token) set({ profileError: t("Не удалось обновить профиль. Проверьте подключение.") })
       } finally {

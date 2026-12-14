@@ -1,3 +1,5 @@
+import axios from 'axios'
+import { useAuthStore } from '@/stores/authStore'
 import { createSyncSession, isSyncEnabled, type SyncSession } from './syncSession'
 import { getIsOnline } from '@/services/netStatus'
 import { pushChanges } from './pushChanges'
@@ -72,6 +74,18 @@ const sync = (_opts: SyncOptions = {}): Promise<SyncResult> => {
       session.assertActive()
       return await runSync(session)
     } catch (error) {
+      if (session && !session.signal.aborted && axios.isAxiosError<{ code?: string }>(error)
+        && error.response?.status === 403 && error.response.data?.code === 'sync_disabled') {
+        // Only the account gate changed. Keep the device preference and all pending rows.
+        const auth = useAuthStore.getState()
+        if (auth.token === session.token) {
+          useAuthStore.setState({
+            syncEnabled: false,
+            user: auth.user ? { ...auth.user, sync_enabled: false } : null,
+          })
+          return { ok: false, error: 'sync_disabled' }
+        }
+      }
       return { ok: false, error: session?.signal.aborted ? 'sync_cancelled' : toError(error) }
     } finally {
       session?.dispose()

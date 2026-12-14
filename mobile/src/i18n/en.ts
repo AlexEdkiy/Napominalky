@@ -26,6 +26,8 @@ export const en: Record<string, string> = {
   'Заметки и списки доступны без интернета.': 'Access notes and lists without an internet connection.',
   'Данные у вас': 'Your data stays with you',
   'Всё хранится локально на устройстве.': 'Everything is stored locally on your device.',
+  'Выключение остановит обмен на всех устройствах аккаунта. Кабинет останется доступен.': 'Turning this off pauses sync across all devices on this account. The web app remains available.',
+  'Изменения остаются на устройстве. Включение разрешит обмен для аккаунта.': 'Changes stay on this device. Turning this on allows sync for the account.',
   'Синхронизация': 'Sync',
   'Войдите, чтобы синхронизировать между устройствами.': 'Sign in to sync across your devices.',
   'Иллюстрация приложения': 'Napominalky illustration',

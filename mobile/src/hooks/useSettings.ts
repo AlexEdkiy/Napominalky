@@ -13,10 +13,13 @@ export function useSettings() {
   const [syncError, setSyncError] = useState<string | null>(null)
   const syncEnabled = token !== null && serverEnabled && settings.isHydrated && settings.syncEnabled
   const syncMutation = useMutation({
-    mutationFn: ({ enabled }: { enabled: boolean; token: string }) => settingsApi.updateSyncEnabled(enabled),
+    mutationFn: ({ enabled, token }: { enabled: boolean; token: string }) => settingsApi.updateSyncEnabled(enabled, token),
     onSuccess: (user, request) => {
       if (useAuthStore.getState().token !== request.token) return
       useAuthStore.getState().setUser(user)
+      if (request.enabled && user.sync_enabled) {
+        void settings.setSyncEnabled(true).catch(() => setSyncError(t("Не удалось сохранить настройку на устройстве.")))
+      }
     },
     onError: (_error, request) => {
       if (useAuthStore.getState().token !== request.token) return
@@ -32,7 +35,9 @@ export function useSettings() {
     if (!token || !settings.isHydrated || syncMutation.isPending) return
     setSyncError(null)
     const next = !syncEnabled
-    void settings.setSyncEnabled(next).catch(() => setSyncError(t("Не удалось сохранить настройку на устройстве.")))
+    if (!next) {
+      void settings.setSyncEnabled(false).catch(() => setSyncError(t("Не удалось сохранить настройку на устройстве.")))
+    }
     syncMutation.mutate({ enabled: next, token })
   }
 
