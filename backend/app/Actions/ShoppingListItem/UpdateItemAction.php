@@ -8,7 +8,7 @@ use App\Actions\ShoppingList\RecalculateListStatusAction;
 use App\Data\ShoppingListItemData;
 use App\Enums\TaskStatus;
 use App\Models\ShoppingListItem;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class UpdateItemAction
 {
@@ -18,7 +18,7 @@ final class UpdateItemAction
 
     public function __invoke(ShoppingListItem $item, ShoppingListItemData $data): ShoppingListItem
     {
-        return DB::transaction(function () use ($item, $data): ShoppingListItem {
+        return app(SyncWriteGuard::class)->write($item->user_id, function () use ($item, $data): ShoppingListItem {
             $attributes = [
                 'name' => $data->name,
                 'category' => $data->category,

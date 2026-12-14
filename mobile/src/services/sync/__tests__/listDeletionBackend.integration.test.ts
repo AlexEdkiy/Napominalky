@@ -10,6 +10,8 @@ import * as Crypto from 'expo-crypto'
 import { syncApi } from '@/api/syncApi'
 import { createSqliteTestDb } from '@/db/testing/sqlite'
 import type { Database } from '@/db/client'
+import { NotesRepository } from '@/db/repositories/notesRepo'
+import { getLastPulledRevision } from '../syncMeta'
 import { ShoppingListsRepository } from '@/db/repositories/shoppingListsRepo'
 import { syncOutbox } from '@/db/schema'
 import type { SyncChangesResponse, SyncPushResult } from '@/types/sync'
@@ -72,6 +74,37 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
     useSettingsStore.setState({ syncEnabled: true, isHydrated: true })
   })
   afterEach(() => { fixture.close(); jest.restoreAllMocks() })
+
+  it('DEV-24/B delivers REST and offline notes across one-record pages without echoing them', async () => {
+    await pullChanges(fixture.db)
+    const start = await getLastPulledRevision(fixture.db)
+    const notes = new NotesRepository(fixture.db)
+    const local = await notes.createNote({ title: 'Offline', body: 'Waiting', isPinned: true })
+    expect(queued()).toHaveLength(1)
+    const remote = await http<{ data: { uuid: string } }>('/notes', 'POST', {
+      title: 'Web', body: 'First', color: '#91d177',
+    })
+    await pushChanges(fixture.db)
+    expect(queued()).toHaveLength(0)
+    expect(await getLastPulledRevision(fixture.db)).toBe(start)
+
+    receive.mockClear().mockImplementation((since) =>
+      http<SyncChangesResponse>(`/sync/changes?since=${since}&limit=1`))
+    await pullChanges(fixture.db)
+    expect(receive.mock.calls).toHaveLength(2)
+    expect(receive.mock.calls[0]?.[0]).toBe(start)
+    expect(receive.mock.calls[1]?.[0]).toBeGreaterThan(start)
+    expect(await notes.getNoteByUuid(remote.data.uuid)).toMatchObject({
+      title: 'Web', body: 'First', color: '#91d177',
+    })
+    expect(await notes.getNoteByUuid(local.uuid)).toMatchObject({
+      title: 'Offline', body: 'Waiting', isPinned: true,
+    })
+    const last = await getLastPulledRevision(fixture.db)
+    await pullChanges(fixture.db)
+    expect(await getLastPulledRevision(fixture.db)).toBe(last)
+    expect(queued()).toEqual([])
+  }, 30000)
 
   const create = async (count: number, manual: boolean, type: 'tasks' | 'goods' = 'tasks') => {
     const list = await repo.createList({ title: 'Synthetic deletion regression', type })

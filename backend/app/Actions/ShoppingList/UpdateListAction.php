@@ -8,7 +8,7 @@ use App\Data\ShoppingListData;
 use App\Enums\TaskStatus;
 use App\Models\ShoppingList;
 use App\Services\ShoppingList\ListScheduleResolver;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class UpdateListAction
 {
@@ -19,7 +19,7 @@ final class UpdateListAction
 
     public function __invoke(ShoppingList $list, ShoppingListData $data): ShoppingList
     {
-        return DB::transaction(function () use ($list, $data): ShoppingList {
+        return app(SyncWriteGuard::class)->write($list->user_id, function () use ($list, $data): ShoppingList {
             $locked = ShoppingList::query()->whereKey($list->id)->lockForUpdate()->firstOrFail();
             $list->setRawAttributes($locked->getAttributes(), true);
 
@@ -47,7 +47,7 @@ final class UpdateListAction
             }
 
             return $list;
-        }, 3);
+        });
     }
 
     /**

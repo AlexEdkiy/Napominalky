@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models\Concerns;
 
+use App\Services\Sync\SyncWriteGuard;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Назначает монотонный курсор синхронизации server_revision.
@@ -23,10 +23,31 @@ use Illuminate\Support\Facades\DB;
  */
 trait TracksSyncRevision
 {
+    // Also cover standalone model writes outside HTTP and sync services.
+    // In particular, publishing a tombstone revision and setting deleted_at
+    // must be a single transaction even when delete() is called directly.
+    public function save(array $options = []): bool
+    {
+        return app(SyncWriteGuard::class)->write(
+            $this->user_id, fn () => parent::save($options), $this->getConnection(),
+        );
+    }
+
+    public function delete(): ?bool
+    {
+        if (! $this->exists) {
+            return null;
+        }
+
+        return app(SyncWriteGuard::class)->write(
+            $this->user_id, fn () => parent::delete(), $this->getConnection(),
+        );
+    }
+
     public static function bootTracksSyncRevision(): void
     {
         static::saving(static function (Model $model): void {
-            $model->server_revision = self::nextSyncRevision();
+            $model->server_revision = $model->nextSyncRevision();
         });
 
         // Soft-delete (SoftDeletes::runSoftDelete) обновляет deleted_at прямым
@@ -42,7 +63,7 @@ trait TracksSyncRevision
                 return;
             }
 
-            $rev = self::nextSyncRevision();
+            $rev = $model->nextSyncRevision();
             $model->server_revision = $rev;
             $model->newQueryWithoutScopes()
                 ->where($model->getKeyName(), $model->getKey())
@@ -50,8 +71,8 @@ trait TracksSyncRevision
         });
     }
 
-    private static function nextSyncRevision(): int
+    private function nextSyncRevision(): int
     {
-        return (int) DB::selectOne("SELECT nextval('sync_revision_sequence') AS rev")->rev;
+        return (int) $this->getConnection()->selectOne("SELECT nextval('sync_revision_sequence') AS rev")->rev;
     }
 }

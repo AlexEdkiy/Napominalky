@@ -24,6 +24,7 @@ use InvalidArgumentException;
 final class SyncPullService
 {
     public function __construct(
+        private readonly SyncWriteGuard $guard,
         private readonly SyncSerializer $serializer,
     ) {}
 
@@ -39,6 +40,11 @@ final class SyncPullService
      * }
      */
     public function pull(User $user, int $since, int $limit = 200): array
+    {
+        return $this->guard->read($user->id, fn (): array => $this->page($user, $since, $limit));
+    }
+
+    private function page(User $user, int $since, int $limit): array
     {
         $candidates = $this->collectCandidates($user, $since, $limit);
 

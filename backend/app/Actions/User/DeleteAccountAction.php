@@ -6,7 +6,7 @@ namespace App\Actions\User;
 
 use App\Models\User;
 use App\Services\AvatarService;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class DeleteAccountAction
 {
@@ -18,7 +18,7 @@ final class DeleteAccountAction
     {
         $this->avatars->delete($user);
 
-        DB::transaction(function () use ($user): void {
+        app(SyncWriteGuard::class)->write($user->id, function () use ($user): void {
             $user->tokens()->delete();
             $user->devices()->delete();
             $user->delete();

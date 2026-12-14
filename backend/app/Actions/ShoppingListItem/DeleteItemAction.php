@@ -6,7 +6,7 @@ namespace App\Actions\ShoppingListItem;
 
 use App\Actions\ShoppingList\RecalculateListStatusAction;
 use App\Models\ShoppingListItem;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class DeleteItemAction
 {
@@ -16,7 +16,7 @@ final class DeleteItemAction
 
     public function __invoke(ShoppingListItem $item): void
     {
-        DB::transaction(function () use ($item): void {
+        app(SyncWriteGuard::class)->write($item->user_id, function () use ($item): void {
             $list = $item->shoppingList;
 
             $item->delete();

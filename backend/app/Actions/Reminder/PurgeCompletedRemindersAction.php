@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace App\Actions\Reminder;
 
 use App\Models\Reminder;
+use App\Models\User;
+use App\Services\Sync\SyncWriteGuard;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
  * Автоудаление выполненных напоминаний (DEV-25): напоминание, закрытое
@@ -28,18 +32,36 @@ final class PurgeCompletedRemindersAction
         $threshold = ($now ?? now())->copy()->subDays(self::RETENTION_DAYS);
         $purged = 0;
 
-        Reminder::query()
+        $eligible = Reminder::query()
             ->completed()
-            ->whereNotNull('completed_at')
-            ->where('completed_at', '<', $threshold)
-            ->orderBy('id')
-            ->chunkById(self::CHUNK, function ($reminders) use (&$purged): void {
-                foreach ($reminders as $reminder) {
-                    $reminder->delete();
-                    $purged++;
-                }
-            });
+            ->where('completed_at', '<', $threshold);
+
+        // Only identify candidates outside the lock. A phone may have
+        // reopened or rescheduled one since the chunk was selected.
+        $candidates = (clone $eligible)->select(['id', 'user_id'])->lazyById(self::CHUNK);
+        foreach ($candidates as $candidate) {
+            $purged += (int) $this->purgeIfStillCompleted($eligible, $candidate);
+        }
 
         return $purged;
+    }
+
+    /** @param  Builder<Reminder>  $eligible */
+    private function purgeIfStillCompleted(Builder $eligible, Reminder $candidate): bool
+    {
+        try {
+            return app(SyncWriteGuard::class)->write($candidate->user_id, function () use ($eligible, $candidate): bool {
+                $current = (clone $eligible)->where('user_id', $candidate->user_id)->find($candidate->id);
+
+                return $current?->delete() === true;
+            }, includeDeletedOwner: true);
+        } catch (ModelNotFoundException $e) {
+            // Account deletion can win the race between the scan and the lock.
+            if ($e->getModel() !== User::class) {
+                throw $e;
+            }
+
+            return false;
+        }
     }
 }

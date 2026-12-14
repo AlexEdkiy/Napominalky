@@ -9,7 +9,7 @@ use App\Data\ShoppingListItemData;
 use App\Enums\TaskStatus;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListItem;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class AddItemAction
 {
@@ -22,7 +22,7 @@ final class AddItemAction
         ShoppingListItemData $data,
         ?string $uuid = null,
     ): ShoppingListItem {
-        return DB::transaction(function () use ($list, $data, $uuid): ShoppingListItem {
+        return app(SyncWriteGuard::class)->write($list->user_id, function () use ($list, $data, $uuid): ShoppingListItem {
             $item = $list->items()->make([
                 'name' => $data->name,
                 'category' => $data->category,

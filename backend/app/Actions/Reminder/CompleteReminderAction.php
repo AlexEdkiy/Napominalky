@@ -6,7 +6,7 @@ namespace App\Actions\Reminder;
 
 use App\Enums\RecurrenceType;
 use App\Models\Reminder;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class CompleteReminderAction
 {
@@ -23,7 +23,7 @@ final class CompleteReminderAction
      */
     public function __invoke(Reminder $reminder): Reminder
     {
-        return DB::transaction(function () use ($reminder): Reminder {
+        return app(SyncWriteGuard::class)->write($reminder->user_id, function () use ($reminder): Reminder {
             // Прямое присваивание: is_completed/completed_at вне $fillable
             // (не принимаются из запроса), их выставляет только домен.
             $reminder->is_completed = true;
