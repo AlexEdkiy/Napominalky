@@ -36,6 +36,7 @@ use Illuminate\Validation\ValidationException;
 final class SyncPushService
 {
     public function __construct(
+        private readonly SyncWriteGuard $guard,
         private readonly SyncChangeApplier $applier,
         private readonly ConflictResolver $conflictResolver,
     ) {}
@@ -45,7 +46,7 @@ final class SyncPushService
      */
     public function push(User $user, array $changes): SyncPushResultData
     {
-        return DB::transaction(function () use ($user, $changes): SyncPushResultData {
+        return $this->guard->write($user->id, function () use ($user, $changes): SyncPushResultData {
             $applied = [];
             $conflicts = [];
             $maxRevision = 0;

@@ -51,6 +51,7 @@ use App\Http\Controllers\ShoppingLists\UpdateController as ListUpdateController;
 use App\Http\Controllers\Sync\ChangesController as SyncChangesController;
 use App\Http\Controllers\Sync\ConflictsController as SyncConflictsController;
 use App\Http\Controllers\Sync\PushController as SyncPushController;
+use App\Http\Middleware\GuardSyncWrites;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -121,7 +122,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::delete('account', DeleteAccountController::class)->name('account.destroy');
 
         // Notes (FR-5..FR-11) — route model binding {note} по uuid (getRouteKeyName)
-        Route::prefix('notes')->name('notes.')->group(function (): void {
+        Route::prefix('notes')->middleware(GuardSyncWrites::class)->name('notes.')->group(function (): void {
             Route::get('/', NoteIndexController::class)->name('index');
             Route::post('/', NoteStoreController::class)->name('store');
             Route::get('{note}', NoteShowController::class)->name('show');
@@ -132,7 +133,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         });
 
         // Shopping Lists (FR-12..FR-18) — route model binding {shopping_list}/{item} по uuid
-        Route::prefix('shopping-lists')->name('shopping-lists.')->group(function (): void {
+        Route::prefix('shopping-lists')->middleware(GuardSyncWrites::class)->name('shopping-lists.')->group(function (): void {
             Route::get('/', ListIndexController::class)->name('index');
             Route::post('/', ListStoreController::class)->name('store');
             Route::get('{shopping_list}', ListShowController::class)->name('show');
@@ -162,7 +163,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         });
 
         // Reminders (FR-19..FR-25) — route model binding {reminder} по uuid (getRouteKeyName)
-        Route::prefix('reminders')->name('reminders.')->group(function (): void {
+        Route::prefix('reminders')->middleware(GuardSyncWrites::class)->name('reminders.')->group(function (): void {
             Route::get('/', ReminderIndexController::class)->name('index');
             Route::post('/', ReminderStoreController::class)->name('store');
             Route::get('{reminder}', ReminderShowController::class)->name('show');

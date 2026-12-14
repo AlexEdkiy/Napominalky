@@ -7,7 +7,7 @@ namespace App\Actions\ShoppingList;
 use App\Models\ShoppingList;
 use App\Services\ShoppingList\ListScheduleResolver;
 use App\Services\ShoppingList\ListStatusResolver;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 /**
  * Пересчитывает состояние родительской задачи после изменения пункта.
@@ -22,7 +22,7 @@ final class RecalculateListStatusAction
 
     public function __invoke(ShoppingList $list): void
     {
-        DB::transaction(function () use ($list): void {
+        app(SyncWriteGuard::class)->write($list->user_id, function () use ($list): void {
             $locked = ShoppingList::query()->whereKey($list->id)->lockForUpdate()->first();
             if ($locked === null || ! $locked->isTasks()) {
                 return;
@@ -41,6 +41,6 @@ final class RecalculateListStatusAction
             }
 
             $list->setRawAttributes($locked->getAttributes(), true);
-        }, 3);
+        });
     }
 }

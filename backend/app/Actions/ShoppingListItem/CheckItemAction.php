@@ -7,7 +7,7 @@ namespace App\Actions\ShoppingListItem;
 use App\Actions\ShoppingList\RecalculateListStatusAction;
 use App\Enums\TaskStatus;
 use App\Models\ShoppingListItem;
-use Illuminate\Support\Facades\DB;
+use App\Services\Sync\SyncWriteGuard;
 
 final class CheckItemAction
 {
@@ -24,7 +24,7 @@ final class CheckItemAction
      */
     public function __invoke(ShoppingListItem $item, bool $checked): ShoppingListItem
     {
-        return DB::transaction(function () use ($item, $checked): ShoppingListItem {
+        return app(SyncWriteGuard::class)->write($item->user_id, function () use ($item, $checked): ShoppingListItem {
             $attributes = ['is_checked' => $checked];
             $list = $item->shoppingList;
 
