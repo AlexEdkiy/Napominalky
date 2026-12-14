@@ -2,8 +2,11 @@
 
 ## Current production after OPS-18
 
-Since **2026-11-19 15:07 UTC**, production is on **195.206.252.160**, release
-**r9e7ac28-ops18**, unchanged application SHA `9e7ac28bcb382898ae458837363b51240a1eb17a`.
+Production on **195.206.252.160** runs **rb7312ac-dev27** since **2026-12-14 07:44:17 UTC**.
+Source SHA `b7312acd41f644a5ffc6db3aa30338596c2e1d86` includes DEV-24/B and DEV-27.
+Keep **r9e7ac28-ops18** for rollback on this VPS with current data.
+[OPS-24 checks and rollback](../../docs/reviews/ops24-dev27-release-2026-12-14.md).
+
 Connect as `devops`; runtime tools are `/srv/napominalky/tools/`, immutable releases
 `/srv/napominalky/releases/`, current config `/srv/napominalky/production/target.json`.
 The host nginx uses fixed loopback upstreams, so container DNS reload is unnecessary
@@ -20,7 +23,7 @@ below must not restore old proxy routes or old production data after OPS-18.
 The old PHP image embeds historical environment/log files and must not be exported.
 Use clean API image `sha256:b544765a589a3088996a4cb26b7ca6b502401a972a0afee191f45db31f0586a4`
 and web image `sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598`.
-The application bytes are identical; only runtime/release metadata changed.
+OPS-18 preserved the application bytes at migration. OPS-24 later updated the backend.
 Fresh DB/Redis credentials are private on the target; APP_KEY and all user data survived.
 Only the target scheduler is active. No notification queue worker was added.
 
