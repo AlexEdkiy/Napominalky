@@ -129,3 +129,37 @@ it('does not retry Axios cancellations', async () => {
   push.mockRejectedValue(new CanceledError())
   expect((await syncEngine.sync()).ok).toBe(false); expect(push).toHaveBeenCalledTimes(1)
 })
+
+it('MOB-79 keeps a committed page and an in-flight draft, then retries just the failed page', async () => {
+  const first = page()
+  first.meta.has_more = true
+  const second = page()
+  second.meta.cursor = 5
+  second.data.notes[0]!.title = 'Second page'
+  second.data.notes.push({ ...second.data.notes[0]!, uuid: 'reject-me' })
+  const inFlight = deferred<SyncChangesResponse>()
+  pull.mockResolvedValueOnce(first).mockReturnValueOnce(inFlight.promise).mockResolvedValueOnce(second)
+  fixture.sqlite.exec(`CREATE TRIGGER reject_note BEFORE INSERT ON notes WHEN NEW.uuid = 'reject-me'
+    BEGIN SELECT RAISE(ABORT, 'private failure detail'); END;`)
+  const result = syncEngine.sync()
+  await until(() => pull.mock.calls.length === 2)
+  const draft = await repo().createNote({ title: 'While pulling' })
+  const pending = queue()
+  inFlight.resolve(second)
+  expect(await result).toMatchObject({ ok: false, error: 'sync_page_failed' })
+  expect(await getLastSyncedAt(mockDb)).toBeNull()
+  expect(await getLastPulledRevision(mockDb)).toBe(1)
+  expect(await repo().getNoteByUuid('remote-note')).toMatchObject({ title: 'From server' })
+  expect(await repo().getNoteByUuid('reject-me')).toBeNull()
+  expect(queue()).toEqual(pending)
+  expect(await repo().getNoteByUuid(draft.uuid)).toEqual(draft)
+
+  fixture.sqlite.exec('DROP TRIGGER reject_note')
+  expect(await syncEngine.sync({ force: true })).toMatchObject({ ok: true, pushed: 1 })
+  expect(pull.mock.calls.map(([since]) => since)).toEqual([0, 1, 1])
+  expect(await getLastPulledRevision(mockDb)).toBe(5)
+  expect(await getLastSyncedAt(mockDb)).toBeTruthy()
+  expect(await repo().getNoteByUuid('remote-note')).toMatchObject({ title: 'Second page' })
+  expect(await repo().getNoteByUuid('reject-me')).toMatchObject({ title: 'Second page' })
+  expect(queue()).toEqual([])
+})

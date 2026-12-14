@@ -17,7 +17,7 @@ import ThemeProvider from '@/theme/ThemeProvider'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useProfileRefresh } from '@/hooks/useProfileRefresh'
-import { useSyncEngine } from '@/hooks/useSyncEngine'
+import SyncStatus from '@/components/SyncStatus'
 import { useBackgroundSync } from '@/hooks/useBackgroundSync'
 import { useNotifications } from '@/hooks/useNotifications'
 import { installGlobalErrorHandler } from '@/services/globalErrorHandler'
@@ -34,13 +34,12 @@ const queryClient = new QueryClient({
 /**
  * Запускает движок синхронизации внутри провайдеров (БД готова): авто-sync
  * при старте с токеном и syncEnabled, при возврате в онлайн и при уходе
- * приложения в фон. Ничего не рендерит.
+ * приложения в фон. Даёт повторить незавершённый обмен.
  */
-function SyncBootstrap(): null {
+function SyncBootstrap(): React.JSX.Element {
   useProfileRefresh()
-  useSyncEngine()
   useBackgroundSync()
-  return null
+  return <SyncStatus />
 }
 
 /**

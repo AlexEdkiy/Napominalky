@@ -103,12 +103,13 @@ describe('pullChanges', () => {
     expect(mockedApply).toHaveBeenCalledTimes(2)
   })
 
-  it('прерывается при незыблемом курсоре (защита от зацикливания)', async () => {
-    mockedRevision.mockResolvedValue(0)
-    mockedGet.mockResolvedValue(changesResponse(0, true))
-
-    await pullChanges({} as never)
-
-    expect(mockedGet).toHaveBeenCalledTimes(1)
-  })
+  it.each([[5, true], [4, false], [-1, false], [5.5, false]] as const)(
+    'отклоняет некорректную страницу до записи (cursor=%s, has_more=%s)', async (cursor, more) => {
+      mockedRevision.mockResolvedValue(5)
+      mockedGet.mockResolvedValue(changesResponse(cursor, more))
+      await expect(pullChanges({} as never)).rejects.toThrow('sync_page_failed')
+      expect(mockedGet).toHaveBeenCalledTimes(1)
+      expect(mockedApply).not.toHaveBeenCalled()
+    },
+  )
 })
