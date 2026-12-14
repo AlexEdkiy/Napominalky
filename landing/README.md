@@ -8,7 +8,7 @@
 
 Канонический адрес — https://www.napominalky.ru/, apex перенаправляется на www.
 Вход/регистрация ведут на lk.napominalky.ru. Гость и офлайн относятся к Android;
-в шапке и внизу страницы можно скачать проверенный APK MOB-80 1.0.10 (54).
+в шапке и внизу страницы можно скачать проверенный APK MOB-81 1.0.11 (55).
 При сборке имя файла для обеих ссылок берётся из `android-release.json`.
 Ссылки работают без JavaScript. Сам APK не хранится в Git.
 Демо не обращается к API, не сохраняет записи и не отправляет их в Telegram.
@@ -36,7 +36,7 @@ Canonical, OpenGraph, hreflang и sitemap генерируются для выб
 python3 landing/build.py --mode english --en-url https://example.com/ \
   --ru-url https://www.napominalky.ru/ \
   --output /tmp/napominalky-english-build \
-  --apk /home/vselug/workspace/Napominalky-artifacts/mob80-20261214/napominalky-1.0.10-54.apk
+  --apk /home/vselug/workspace/Napominalky-artifacts/ops26-20261214/napominalky-1.0.11-55.apk
 ```
 
 При выборе .com нужны его реальный адрес, DNS/TLS и отдельный vhost/контейнер;
@@ -53,12 +53,12 @@ python3 landing/build.py --mode english --en-url https://example.com/ \
 
 ```bash
 python3 landing/build.py \
-  --output /home/vselug/workspace/Napominalky-artifacts/mob80-20261214/site-build \
-  --apk /home/vselug/workspace/Napominalky-artifacts/mob80-20261214/napominalky-1.0.10-54.apk
+  --output /home/vselug/workspace/Napominalky-artifacts/ops26-20261214/site-build \
+  --apk /home/vselug/workspace/Napominalky-artifacts/ops26-20261214/napominalky-1.0.11-55.apk
 python3 deploy/landing/prepare.py --ref HEAD \
-  --root /home/vselug/workspace/Napominalky-artifacts/mob80-20261214/releases \
-  --release-id landing-web74-20261214 \
-  --content /home/vselug/workspace/Napominalky-artifacts/mob80-20261214/site-build
+  --root /home/vselug/workspace/Napominalky-artifacts/ops26-20261214/releases \
+  --release-id landing-web77-20261214 \
+  --content /home/vselug/workspace/Napominalky-artifacts/ops26-20261214/site-build
 ```
 
 Выходной каталог должен быть новым. Сборщик сверяет размер/SHA-256 APK.
