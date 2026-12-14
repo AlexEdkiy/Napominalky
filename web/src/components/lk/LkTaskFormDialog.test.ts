@@ -91,6 +91,30 @@ describe('LkTaskFormDialog', () => {
     vi.unstubAllGlobals()
   })
 
+  it('restores a pinned task and item status after hiding them, including in shared text', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText: share } })
+    vi.stubGlobal('open', vi.fn().mockReturnValue(null))
+    vi.mocked(shoppingListsApi.fetchItems).mockResolvedValue([
+      makeItem({ name: 'Пункт', status: 'in_progress', is_checked: false }),
+    ])
+    const { wrapper } = await mountDialog()
+    useLkForms().openTaskForm({ ...list, type: 'tasks', status: 'postponed', status_is_manual: true })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('В работе'))
+    await wrapper.setProps({ showStatuses: false })
+    expect(wrapper.find('.lk-status-badge').exists()).toBe(false)
+    expect(wrapper.find('.lk-form-dialog__status-pin').exists()).toBe(false)
+    await wrapper.get('.lk-form-dialog__header [aria-label="Поделиться в Telegram"]').trigger('click')
+    expect(share).toHaveBeenCalledWith('Продукты\n\n☐ Пункт')
+    await wrapper.setProps({ showStatuses: true })
+    expect(wrapper.text()).toContain('Отложена')
+    expect(wrapper.text()).toContain('В работе')
+    expect(wrapper.find('.lk-form-dialog__status-pin').exists()).toBe(true)
+    expect(shoppingListsApi.updateList).not.toHaveBeenCalled()
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it.each(['tasks', 'goods'] as const)('shares all loaded %s items including completed items', async type => {
     const share = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { clipboard: { writeText: share } })

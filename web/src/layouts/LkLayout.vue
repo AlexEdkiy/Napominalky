@@ -190,7 +190,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <LkTaskFormDialog />
+    <LkTaskFormDialog :show-statuses="auth.showTaskStatuses" />
     <LkNoteFormDialog />
     <LkReminderFormDialog />
   </div>

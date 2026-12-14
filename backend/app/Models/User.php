@@ -145,6 +145,7 @@ class User extends Authenticatable implements CanResetPasswordContract
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'sync_enabled' => 'boolean',
+            'task_statuses_enabled' => 'boolean',
             'is_admin' => 'boolean',
             'is_super_admin' => 'boolean',
             'is_active' => 'boolean',

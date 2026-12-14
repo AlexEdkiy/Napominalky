@@ -19,7 +19,8 @@ final class StatusController extends Controller
         $id = $request->user()->id;
 
         return $guard->read($id, function () use ($id): JsonResponse {
-            $enabled = (bool) User::query()->whereKey($id)->value('sync_enabled');
+            $owner = User::query()->findOrFail($id, ['sync_enabled', 'task_statuses_enabled']);
+            $enabled = $owner->sync_enabled;
             $cursor = null;
             if ($enabled) {
                 $cursor = 0;
@@ -30,7 +31,11 @@ final class StatusController extends Controller
                 }
             }
 
-            return response()->json(['data' => ['sync_enabled' => $enabled, 'cursor' => $cursor]])
+            return response()->json(['data' => [
+                'sync_enabled' => $enabled,
+                'task_statuses_enabled' => $owner->task_statuses_enabled,
+                'cursor' => $cursor,
+            ]])
                 ->header('Cache-Control', 'private, no-store');
         });
     }

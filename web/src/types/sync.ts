@@ -52,5 +52,6 @@ export interface SyncChangesParams {
 /** Статус аккаунта. При выключенной синхронизации ревизия не выдаётся. */
 export interface SyncStatus {
   sync_enabled: boolean
+  task_statuses_enabled?: boolean
   cursor: number | null
 }

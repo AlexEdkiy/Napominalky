@@ -35,6 +35,7 @@ use App\Http\Controllers\Reminders\SnoozeController as ReminderSnoozeController;
 use App\Http\Controllers\Reminders\StoreController as ReminderStoreController;
 use App\Http\Controllers\Reminders\UpdateController as ReminderUpdateController;
 use App\Http\Controllers\Settings\ToggleSyncController;
+use App\Http\Controllers\Settings\ToggleTaskStatusesController;
 use App\Http\Controllers\ShoppingLists\DestroyController as ListDestroyController;
 use App\Http\Controllers\ShoppingLists\IndexController as ListIndexController;
 use App\Http\Controllers\ShoppingLists\Items\CheckController as ItemCheckController;
@@ -73,7 +74,7 @@ use Illuminate\Support\Facades\Route;
 |   Reminders — /reminders/*      (CRUD + complete/snooze)
 |   Sync      — /sync/*           (pull changes, push changes, conflicts)
 |   Devices   — /devices/*        (list, update, delete)
-|   Settings  — /settings/*       (sync toggle)
+|   Settings  — /settings/*       (account preferences)
 |   Account   — /account          (delete account, FR-42)
 |   Admin     — /admin/*          (users management, admin-only)
 |
@@ -198,6 +199,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::prefix('settings')->name('settings.')->group(function (): void {
             // PATCH /api/v1/settings/sync → Settings\ToggleSyncController
             Route::patch('sync', ToggleSyncController::class)->name('sync');
+            Route::patch('task-statuses', ToggleTaskStatusesController::class)->name('task-statuses');
         });
 
         // Admin — read-only routes require is_admin; mutating routes require is_super_admin

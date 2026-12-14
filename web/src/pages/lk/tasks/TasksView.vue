@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
 import { useRoute, useRouter } from 'vue-router'
 import { useLkToday } from '@/composables/useLkToday'
 import { hasDeadlineToday } from '@/utils/lkToday'
@@ -34,6 +35,8 @@ const COLUMNS: { key: LkTasksSortKey; label: string }[] = [
   { key: 'reminder', label: 'Напоминание' },
 ]
 
+const auth = useAuthStore()
+const columns = computed(() => COLUMNS.filter(column => column.key !== 'status' || auth.showTaskStatuses))
 const { isWideDesktop } = useLkWideDesktop()
 const { openTaskForm, tasksVersion, notifyTaskSaved } = useLkForms()
 const route = useRoute()
@@ -59,6 +62,9 @@ const {
   updateFields,
   isSaving,
 } = useLkTasksTable(todayOnly)
+watch(() => auth.showTaskStatuses, (visible) => {
+  if (!visible && sortKey.value === 'status') sortKey.value = null
+})
 const displayedLists = computed(() => todayOnly.value
   ? visibleLists.value.filter((list) => hasDeadlineToday(list, derivedFor(list.uuid), today.value))
   : visibleLists.value)
@@ -169,14 +175,14 @@ onMounted(() => reload())
             -->
             <colgroup>
               <col
-                v-for="column in COLUMNS"
+                v-for="column in columns"
                 :key="column.key"
                 :class="`tasks-view__col--${column.key}`"
               />
             </colgroup>
             <thead>
               <tr>
-                <th v-for="column in COLUMNS" :key="column.key" class="tasks-view__th" scope="col">
+                <th v-for="column in columns" :key="column.key" class="tasks-view__th" scope="col">
                   <button
                     type="button"
                     class="tasks-view__sort"
@@ -194,7 +200,7 @@ onMounted(() => reload())
 
             <tbody>
               <tr v-if="displayedLists.length === 0">
-                <td class="tasks-view__empty-cell" colspan="5">
+                <td class="tasks-view__empty-cell" :colspan="columns.length">
                   <template v-if="todayOnly">Невыполненных списков с дедлайном на сегодня нет.</template>
                   <template v-else-if="lists.length === 0">
                     Пока нет задач.
@@ -210,6 +216,7 @@ onMounted(() => reload())
                 v-for="list in displayedLists"
                 :key="list.uuid"
                 :list="list"
+                :show-statuses="auth.showTaskStatuses"
                 :derived="derivedFor(list.uuid) ?? null"
                 @open="handleOpen"
                 @toggle-completed="handleToggleCompleted"
@@ -218,7 +225,7 @@ onMounted(() => reload())
               />
 
               <tr class="tasks-view__add-row" @click="openTaskForm()">
-                <td colspan="5">
+                <td :colspan="columns.length">
                   <span class="tasks-view__add">
                     <LkIcon name="plus" :size="15" />
                     Добавить задачу

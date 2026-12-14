@@ -37,8 +37,11 @@ async function runSync(auth: ReturnType<typeof useAuthStore>): Promise<void> {
     const { token, user } = auth
     const status = await syncApi.fetchStatus()
     if (auth.token !== token) return
-    if (user && auth.user === user && user.sync_enabled !== status.sync_enabled) {
-      auth.setUser({ ...user, sync_enabled: status.sync_enabled })
+    if (user && auth.user === user) {
+      const visibility = status.task_statuses_enabled ?? user.task_statuses_enabled
+      if (user.sync_enabled !== status.sync_enabled || user.task_statuses_enabled !== visibility) {
+        auth.setUser({ ...user, sync_enabled: status.sync_enabled, task_statuses_enabled: visibility ?? true })
+      }
     }
     lastSyncedAt.value = new Date()
     bumpSectionVersions()

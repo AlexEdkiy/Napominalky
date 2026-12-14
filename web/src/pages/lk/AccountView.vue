@@ -14,7 +14,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const router = useRouter()
 const auth = useAuthStore()
-const { isSyncLoading, syncError, toggleSync } = useSettings()
+const {
+  isSyncLoading, syncError, toggleSync,
+  isSavingStatuses, statusesError, handleTaskStatuses,
+} = useSettings()
 
 const isLoading = ref(false)
 const error = ref<string | null>(null)
@@ -315,6 +318,32 @@ async function handleDeleteAccount(): Promise<void> {
         </div>
         <div class="account__row">
           <dt>
+            <label for="account-task-statuses">Показывать статусы задач и пунктов</label>
+            <small id="account-statuses-hint" class="account__statuses-hint">
+              На всех устройствах аккаунта. Скрытые статусы сохраняются.
+            </small>
+          </dt>
+          <dd class="account__sync">
+            <span aria-live="polite" class="account__badge" :class="auth.showTaskStatuses ? 'account__badge--on' : 'account__badge--off'">
+              {{ isSavingStatuses ? 'сохранение…' : auth.showTaskStatuses ? 'видны' : 'скрыты' }}
+            </span>
+            <input
+              id="account-task-statuses"
+              type="checkbox"
+              role="switch"
+              class="account__toggle"
+              :checked="auth.showTaskStatuses"
+              :disabled="isSavingStatuses"
+              aria-describedby="account-statuses-hint"
+              @change="handleTaskStatuses"
+            />
+            <p v-if="statusesError" role="alert" class="account__field-error account__sync-error">
+              {{ statusesError }}
+            </p>
+          </dd>
+        </div>
+        <div class="account__row account__row--sync">
+          <dt>
             <label for="account-sync-toggle">Синхронизация на всех устройствах</label>
           </dt>
           <dd class="account__sync">
@@ -529,6 +558,15 @@ async function handleDeleteAccount(): Promise<void> {
   gap: 0.6rem;
 }
 
+.account__statuses-hint {
+  display: block;
+  max-width: 22rem;
+  margin-top: 0.3rem;
+  color: #64716c;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
 .account__toggle {
   cursor: pointer;
   width: 1.25rem;
@@ -571,6 +609,7 @@ async function handleDeleteAccount(): Promise<void> {
 }
 
 .account__badge {
+  white-space: nowrap;
   display: inline-block;
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
@@ -645,6 +684,12 @@ async function handleDeleteAccount(): Promise<void> {
 }
 
 @media (max-width: 600px) {
+  .account__sync {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 0.4rem;
+  }
+
   .account__actions .account__button {
     flex: 1;
   }

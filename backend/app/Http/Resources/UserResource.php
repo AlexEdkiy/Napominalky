@@ -29,6 +29,7 @@ final class UserResource extends JsonResource
             'is_super_admin' => $this->is_super_admin,
             'is_active' => $this->is_active,
             'sync_enabled' => $this->sync_enabled,
+            'task_statuses_enabled' => $this->task_statuses_enabled ?? true,
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

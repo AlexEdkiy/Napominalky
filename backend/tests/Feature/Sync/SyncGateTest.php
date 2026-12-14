@@ -31,7 +31,7 @@ it('stops stale clients across sessions without blocking REST and resumes from t
     $this->getJson('/api/v1/sync/changes?since=0')->assertForbidden()
         ->assertJsonPath('code', 'sync_disabled')->assertJsonMissingPath('data')->assertJsonMissingPath('meta');
     $this->getJson('/api/v1/sync/status')->assertOk()->assertExactJson([
-        'data' => ['sync_enabled' => false, 'cursor' => null],
+        'data' => ['sync_enabled' => false, 'task_statuses_enabled' => true, 'cursor' => null],
     ]);
     $this->patchJson('/api/v1/settings/sync', ['sync_enabled' => true])->assertOk()->assertJsonPath('data.sync_enabled', true);
     $this->postJson('/api/v1/sync/push', $body)->assertOk()->assertJsonPath('data.applied', [$uuid]);
@@ -45,6 +45,6 @@ it('does not expose payloads or another account revision to the web meter', func
     $note = Note::factory()->for($owner)->create();
     Note::factory()->create();
     $this->getJson('/api/v1/sync/status')->assertOk()->assertExactJson([
-        'data' => ['sync_enabled' => true, 'cursor' => $note->server_revision],
+        'data' => ['sync_enabled' => true, 'task_statuses_enabled' => true, 'cursor' => $note->server_revision],
     ]);
 });

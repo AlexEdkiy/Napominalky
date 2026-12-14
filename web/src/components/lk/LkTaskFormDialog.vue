@@ -26,6 +26,8 @@ import type {
 } from '@/types/shoppingList'
 import { shoppingListAccent } from '@/utils/shoppingList'
 
+const props = withDefaults(defineProps<{ showStatuses?: boolean }>(), { showStatuses: true })
+
 const typeOptions: { value: ShoppingListType; label: string; icon: 'cart' | 'check' }[] = [
   { value: 'goods', label: 'Купить', icon: 'cart' },
   { value: 'tasks', label: 'Сделать', icon: 'check' },
@@ -499,7 +501,7 @@ async function confirmDelete(): Promise<void> {
                tasks-списка; у goods статусов нет). Точка слева — индикатор
                ручного закрепления статуса; меню бейджа раскрывается вниз поверх
                тела (шапка ничего не клипает — overflow у неё не задан). -->
-          <template v-if="currentList !== null && form.type === 'tasks'">
+          <template v-if="showStatuses && currentList !== null && form.type === 'tasks'">
             <span
               v-if="currentList.status_is_manual"
               class="lk-form-dialog__status-pin"
@@ -519,7 +521,7 @@ async function confirmDelete(): Promise<void> {
           v-if="isEdit"
           :key="currentList?.uuid ?? 'new'"
           class="lk-form-dialog__share"
-          :text="listShareText(form.title, form.type, items)"
+          :text="listShareText(form.title, form.type, items, showStatuses)"
           :disabled="isItemsLoading || !!itemsError || pendingItemChanges > 0 || isSubmitting || isDeleting"
         />
         <button type="button" class="lk-form-dialog__close" aria-label="Закрыть" @click="handleClose">
@@ -577,6 +579,7 @@ async function confirmDelete(): Promise<void> {
               tabindex="-1"
               :item="item"
               :list-type="form.type"
+              :show-statuses="props.showStatuses"
               :accent-color="accent.color"
               :accent-soft="accent.soft"
               :expanded="expandedItemUuid === item.uuid"
