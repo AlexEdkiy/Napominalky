@@ -24,4 +24,6 @@
 sudo sh -ec 'p=$(mktemp /root/web75.XXXXXXXX); install -m 600 /home/devops/napominalky-deploy/web75/web75.py "$p"; echo "570e846cc1ed98a1a26d1fb858c75f8a292005cfab052f6e72ca71c157f992eb  $p" | sha256sum -c -; /usr/bin/python3 -I -B "$p" --deploy'
 ```
 
-После переключения сверить маркеры сайта и кабинета, HTML на обоих языках, стили и хеш APK при скачивании из шапки.
+## Публичная проверка 14 декабря 2026 года
+
+Перед OPS-27 подтверждена активация `landing-web75-20261214` из `35677a2` на VPS и по HTTPS. Кабинет оставался на OPS-25. Обе страницы и стили совпали со сборкой. В Chromium на ширине 360 пикселей нажатие в шапке скачало 121 139 854 байта версии 1.0.10 (54) при нулевой прокрутке. Хеш совпал с подписанным APK. Протоколы находятся в Napominalky-artifacts/ops26-20261214/ops27, файлы checks.log и last/public.log.
