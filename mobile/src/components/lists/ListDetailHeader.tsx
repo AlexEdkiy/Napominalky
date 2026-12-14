@@ -31,6 +31,7 @@ interface ListDetailHeaderProps {
   itemFilter: ItemFilter
   onFilterChange: (f: ItemFilter) => void
   onAdd: (data: CreateItemData) => void
+  onAddNames?: ((names: string[]) => void) | undefined
   isEmpty: boolean
   emptyHint: string
   emptySubHint: string
@@ -53,6 +54,7 @@ const ListDetailHeader: React.FC<ListDetailHeaderProps> = ({
   itemFilter,
   onFilterChange,
   onAdd,
+  onAddNames,
   isEmpty,
   emptyHint,
   emptySubHint,
@@ -72,7 +74,7 @@ const ListDetailHeader: React.FC<ListDetailHeaderProps> = ({
         />
       )}
 
-      <QuickAddItem listType={listType} onAdd={onAdd} autoFocus={false} />
+      <QuickAddItem listType={listType} onAdd={onAdd} onAddNames={onAddNames} autoFocus={false} />
 
       {isEmpty ? (
         <EmptyBanner

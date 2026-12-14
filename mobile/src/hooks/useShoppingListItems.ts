@@ -87,7 +87,12 @@ export function useShoppingListItems(listUuid: string) {
   })
 
   return {
-    reorderItems, incrementQuantity,    items: query.data ?? [],
+    addNames: (names: string[]) => {
+      shoppingListsRepo.addNames(listUuid, names)
+      invalidate()
+    },
+    reorderItems, incrementQuantity,
+    items: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
     addItem,

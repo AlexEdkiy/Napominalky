@@ -384,6 +384,28 @@ integration('DEV-26 mobile SQLite → real backend → SQLite', () => {
     } finally { session.dispose(); nextAccount.close() }
   })
 
+  it('MOB-84 sends the reviewed items in order to a second device without duplicates on retry', async () => {
+    const other = createSqliteTestDb()
+    try {
+      const list = await repo.createList({ title: 'Voice batch', type: 'goods' })
+      const names = ['хлеб', 'сыр', 'чай и кофе']
+      repo.addNames(list.uuid, names)
+      expect(queued()).toHaveLength(4)
+      send.mockImplementationOnce(async (...args) => {
+        await transport(...args)
+        throw new Error('lost response')
+      })
+      await expect(pushChanges(fixture.db)).rejects.toThrow()
+      expect(queued()).toHaveLength(4)
+      await pushChanges(fixture.db)
+      expect(queued()).toHaveLength(0)
+      await pullChanges(other.db)
+      const received = await new ShoppingListsRepository(other.db).listItems(list.uuid)
+      expect(received.map(item => item.name)).toEqual(names)
+      expect(other.db.select().from(syncOutbox).all()).toEqual([])
+    } finally { other.close() }
+  })
+
   it('MOB-82 sends a daily reminder and replaces the alarm after completion on another phone', async () => {
     useSettingsStore.setState({ notificationsEnabled: true })
     const phone = createSqliteTestDb()

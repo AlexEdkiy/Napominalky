@@ -1,3 +1,4 @@
+import VoiceInput from '@/components/voice/VoiceInput'
 import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
@@ -103,7 +104,7 @@ export default function NewListScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
-          <View style={styles.fieldBlock}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <TextInput
               accessibilityLabel={t("Название задачи")}
               placeholder={t("Название задачи")}
@@ -111,7 +112,7 @@ export default function NewListScreen() {
               value={title}
               onChangeText={setTitle}
               style={[
-                styles.titleInput,
+                styles.titleInput, { flex: 1 },
                 {
                   color: colors.textPrimary,
                   backgroundColor: colors.surface,
@@ -119,6 +120,7 @@ export default function NewListScreen() {
                 },
               ]}
             />
+            <VoiceInput label={t("Название задачи")} value={title} onChange={setTitle} />
           </View>
 
           <View style={styles.fieldBlock}>

@@ -1,3 +1,4 @@
+import VoiceInput from '@/components/voice/VoiceInput'
 import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { useEditorScroll } from '@/hooks/useEditorScroll'
@@ -293,6 +294,7 @@ interface AboutSectionProps {
 }
 
 const AboutSection: React.FC<AboutSectionProps> = ({ editor, title, notes, onTitleChange, onNotesChange, colors }) => {
+  const cursor = useRef<{ start: number; end: number } | undefined>(undefined)
   const notesRef = React.useRef<TextInput>(null)
   return (
     <View style={styles.section}>
@@ -302,7 +304,10 @@ const AboutSection: React.FC<AboutSectionProps> = ({ editor, title, notes, onTit
         style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.borderSubtle }]}
       >
         <View style={styles.fieldBlock}>
-          <FieldLabel text={t("ЗАГОЛОВОК")} color={colors.textTertiary} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <FieldLabel text={t("ЗАГОЛОВОК")} color={colors.textTertiary} />
+            <VoiceInput label={t("Заголовок напоминания")} value={title} onChange={onTitleChange} />
+          </View>
           <TextInput
             {...editor.title}
             value={title}
@@ -320,12 +325,16 @@ const AboutSection: React.FC<AboutSectionProps> = ({ editor, title, notes, onTit
         </View>
         <View testID="about-card-divider" style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
         <View style={styles.fieldBlock} onLayout={editor.onBodyLayout}>
-          <FieldLabel text={t("ЗАМЕТКА")} color={colors.textTertiary} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <FieldLabel text={t("ЗАМЕТКА")} color={colors.textTertiary} />
+            <VoiceInput label={t("Заметка к напоминанию")} value={notes} onChange={onNotesChange} multiline selection={cursor} />
+          </View>
           <TextInput
             ref={notesRef}
             {...editor.body}
             value={notes}
             onChangeText={onNotesChange}
+            onSelectionChange={e => { cursor.current = e.nativeEvent.selection }}
             placeholder={t("Добавьте детали")}
             placeholderTextColor={colors.textTertiary}
             multiline

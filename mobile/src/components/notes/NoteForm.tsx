@@ -1,3 +1,4 @@
+import VoiceInput from '@/components/voice/VoiceInput'
 import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { useEditorScroll } from '@/hooks/useEditorScroll'
@@ -77,6 +78,7 @@ const NoteForm: React.FC<NoteFormProps> = ({
   const insets = useSafeAreaInsets()
   const { frameProps, overlap, keyboardOpen } = useKeyboardFrame()
   const editor = useEditorScroll()
+  const cursor = useRef<{ start: number; end: number } | undefined>(undefined)
   const bodyRef = useRef<TextInput>(null)
   const [title, setTitle] = useState(initialValues?.title ?? '')
   const [body, setBody] = useState(initialValues?.body ?? '')
@@ -194,7 +196,10 @@ const NoteForm: React.FC<NoteFormProps> = ({
       <ScrollView testID="note-scroll" {...editor.scroll} style={styles.scroll} keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}>
         {/* Заголовок */}
-        <SectionLabel text={t("Заголовок")} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <SectionLabel text={t("Заголовок")} />
+          <VoiceInput label={t("Заголовок заметки")} value={title} onChange={handleTitle} />
+        </View>
         <TextInput
           {...editor.title}
           onSubmitEditing={() => bodyRef.current?.focus()}
@@ -211,13 +216,17 @@ const NoteForm: React.FC<NoteFormProps> = ({
         />
 
         {/* Текст */}
-        <SectionLabel text={t("Текст")} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <SectionLabel text={t("Текст")} />
+          <VoiceInput label={t("Текст заметки")} value={body} onChange={handleBody} multiline selection={cursor} />
+        </View>
         <TextInput
           ref={bodyRef}
           {...editor.body}
           onLayout={editor.onBodyLayout}
           value={body}
           onChangeText={handleBody}
+          onSelectionChange={e => { cursor.current = e.nativeEvent.selection }}
           placeholder={t("Начните писать…")}
           placeholderTextColor={colors.textTertiary}
           multiline

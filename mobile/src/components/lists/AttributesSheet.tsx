@@ -1,3 +1,4 @@
+import VoiceInput from '@/components/voice/VoiceInput'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
 import React, { useEffect, useState } from 'react'
@@ -238,16 +239,22 @@ const NameSubtitle: React.FC<NameSubtitleProps> = ({ name, onRename }) => {
   }
 
   return (
-    <TextInput
-      value={draft}
-      onChangeText={setDraft}
-      onBlur={commit}
-      onSubmitEditing={commit}
-      returnKeyType="done"
-      testID="item-name-input"
-      accessibilityLabel={t("Название пункта")}
-      style={[styles.subtitleInput, { color: colors.textSecondary }]}
-    />
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        returnKeyType="done"
+        testID="item-name-input"
+        accessibilityLabel={t("Название пункта")}
+        style={[styles.subtitleInput, { flex: 1, color: colors.textSecondary }]}
+      />
+      <VoiceInput label={t("Название пункта")} value={draft} onChange={next => {
+        setDraft(next)
+        onRename(next)
+      }} />
+    </View>
   )
 }
 

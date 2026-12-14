@@ -1,3 +1,4 @@
+import VoiceInput from '@/components/voice/VoiceInput'
 import { t, useLanguage } from '@/i18n'
 import React, { useRef, useState } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
@@ -20,6 +21,7 @@ import {
 interface QuickAddItemProps {
   listType: ListType
   onAdd: (data: CreateItemData) => void
+  onAddNames?: ((names: string[]) => void) | undefined
   autoFocus?: boolean
 }
 
@@ -29,7 +31,7 @@ interface QuickAddItemProps {
  * токены только заполненных атрибутов; пустых чипов-кнопок нет. На иконке —
  * жёлтая точка-индикатор, если хоть один атрибут задан.
  */
-const QuickAddItem: React.FC<QuickAddItemProps> = ({ listType, onAdd, autoFocus = false }) => {
+const QuickAddItem: React.FC<QuickAddItemProps> = ({ listType, onAdd, onAddNames, autoFocus = false }) => {
   useLanguage()
   const { colors } = useTheme()
   const [name, setName] = useState('')
@@ -90,6 +92,8 @@ const QuickAddItem: React.FC<QuickAddItemProps> = ({ listType, onAdd, autoFocus 
             autoFocus={autoFocus}
             style={[styles.input, { color: colors.textPrimary }]}
           />
+          <VoiceInput label={placeholder} value={name} onChange={setName}
+            onAddNames={!name.trim() && !hasAttrs ? onAddNames : undefined} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("Допатрибуты")}

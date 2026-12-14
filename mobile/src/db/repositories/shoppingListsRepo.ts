@@ -1,3 +1,4 @@
+import { appendItems } from './appendItems'
 import { databaseScope } from '../databaseScope'
 import { activeRepository } from './activeRepository'
 import { and, asc, desc, eq, isNull, like, max, min, sql } from 'drizzle-orm'
@@ -141,6 +142,10 @@ export class ShoppingListsRepository {
   }
 
   // ---- Элементы -----------------------------------------------------------
+
+  public addNames(listUuid: string, names: readonly string[]): void {
+    appendItems(this.db, listUuid, names)
+  }
 
   /** Добавляет элемент в конец списка (position = max+1). Если reminderAt в
    *  будущем — планирует локальное уведомление и сохраняет notificationId. */

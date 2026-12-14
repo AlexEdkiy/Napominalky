@@ -55,7 +55,7 @@ export default function ListDetailScreen() {
   const { frameProps, overlap } = useKeyboardFrame()
   const { data: list, isLoading } = useShoppingList(listUuid)
   const { deleteList, setListStatus } = useShoppingLists()
-  const { items, isLoading: itemsLoading, isError: itemsError, addItem, updateItem, deleteItem, checkItem, setItemStatus, reorderItems, incrementQuantity } =
+  const { items, isLoading: itemsLoading, isError: itemsError, addItem, addNames, updateItem, deleteItem, checkItem, setItemStatus, reorderItems, incrementQuantity } =
     useShoppingListItems(listUuid)
 
   const [itemFilter, setItemFilter] = useState<ItemFilter>('all')
@@ -230,6 +230,7 @@ export default function ListDetailScreen() {
                 itemFilter={itemFilter}
                 onFilterChange={setItemFilter}
                 onAdd={handleAdd}
+                onAddNames={addNames}
                 isEmpty={items.length === 0}
                 emptyHint={emptyHint}
                 emptySubHint={emptySubHint}
