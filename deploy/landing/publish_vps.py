@@ -99,7 +99,7 @@ def smoke(port, release):
     smoke_directory_redirect(port)
     if get(port, '/missing-web71-page')[0] != 404:
         raise RuntimeError('Missing pages must return 404')
-    status, body, _ = get(port, '/downloads/napominalky-1.0.9-53.apk', {'Range': 'bytes=0-3'})
+    status, body, _ = get(port, '/downloads/napominalky-1.0.10-54.apk', {'Range': 'bytes=0-3'})
     if status != 206 or body != b'PK\x03\x04':
         raise RuntimeError('APK partial download failed')
 
@@ -118,8 +118,9 @@ def start(name, port, artifact, release):
 def publish(source):
     if os.geteuid() != 0:
         raise PermissionError('Run with sudo on the target VPS')
-    if not source.resolve().is_relative_to('/home/devops/napominalky-deploy/'):
-        raise ValueError('Artifact must be staged in the devops deployment directory')
+    allowed = (Path('/home/devops/napominalky-deploy'), Path('/root/napominalky-deploy'))
+    if not any(source.resolve().is_relative_to(root) for root in allowed):
+        raise ValueError('Artifact must be staged in a deployment directory')
     meta = verify(source)
     release = meta['release']
     current = inspect(NAME)
