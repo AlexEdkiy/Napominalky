@@ -99,6 +99,9 @@ def render_page(source, locale, messages, urls, page, default, android_filename)
         html = ''.join(translator.parts).replace('<html lang="ru">', '<html lang="en">')
         html = html.replace('content="ru_RU"', 'content="en_GB"')
         html = html.replace('/assets/roboto-cyrillic.woff2', '/assets/roboto-latin.woff2')
+        for route in ('login', 'register', 'lk'):
+            url = 'https://lk.napominalky.ru/' + route
+            html = html.replace(f'href="{url}"', f'href="{url}?lang=en"')
     base = urls[locale]
     origin = f'{urlsplit(base).scheme}://{urlsplit(base).netloc}'
     html = html.replace(SOURCE_URL + 'assets/fairy.png', origin + '/assets/fairy.png')

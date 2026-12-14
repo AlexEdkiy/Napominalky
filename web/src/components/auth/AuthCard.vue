@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import LkIcon from '@/components/lk/LkIcon.vue'
+import { useAuthLocale } from '@/components/auth/useAuthLocale'
+
+const { t } = useAuthLocale()
 
 interface Props {
   title: string
@@ -15,19 +18,19 @@ defineProps<Props>()
         <div class="auth-brand auth-brand--light">
           <span class="auth-brand__icon"><LkIcon name="bell" :size="20" /></span>
           <span class="auth-brand__text">
-            <span class="auth-brand__title">Напоминалки</span>
-            <span class="auth-brand__subtitle">Личный кабинет</span>
+            <span class="auth-brand__title">{{ t('Напоминалки') }}</span>
+            <span class="auth-brand__subtitle">{{ t('Личный кабинет') }}</span>
           </span>
         </div>
         <p class="auth-card__slogan">
-          Напоминания, задачи и списки покупок — всё под рукой в одном личном кабинете.
+          {{ t('Напоминания, задачи и списки покупок — всё под рукой в одном личном кабинете.') }}
         </p>
       </aside>
 
       <main class="auth-card__body">
         <div class="auth-brand auth-brand--compact">
           <span class="auth-brand__icon"><LkIcon name="bell" :size="20" /></span>
-          <span class="auth-brand__title">Напоминалки</span>
+          <span class="auth-brand__title">{{ t('Напоминалки') }}</span>
         </div>
 
         <h1 class="auth-card__title">{{ title }}</h1>

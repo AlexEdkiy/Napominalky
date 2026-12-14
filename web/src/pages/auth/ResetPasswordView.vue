@@ -7,6 +7,9 @@ import AuthCard from '@/components/auth/AuthCard.vue'
 import AuthPasswordField from '@/components/auth/AuthPasswordField.vue'
 import { authApi } from '@/api/authApi'
 import type { ValidationErrorResponse } from '@/types/api'
+import { useAuthLocale } from '@/components/auth/useAuthLocale'
+
+const { t, link, serverText, validation, english } = useAuthLocale()
 
 const route = useRoute()
 const router = useRouter()
@@ -40,10 +43,11 @@ const passwordMinLength = 8
 
 const clientError = computed<string | null>(() => {
   if (password.value.length > 0 && password.value.length < passwordMinLength) {
+    if (english()) return `Your password must be at least ${passwordMinLength} characters long.`
     return `Пароль должен содержать не менее ${passwordMinLength} символов.`
   }
   if (passwordConfirmation.value.length > 0 && password.value !== passwordConfirmation.value) {
-    return 'Пароли не совпадают.'
+    return t('Пароли не совпадают.')
   }
   return null
 })
@@ -68,9 +72,9 @@ async function handleSubmit(): Promise<void> {
       password: password.value,
       password_confirmation: passwordConfirmation.value,
     })
-    successMessage.value = result.message
+    successMessage.value = serverText(result.message, 'Your password has been reset.')
     setTimeout(() => {
-      router.push({ name: 'login' })
+      router.push(link('login'))
     }, 2000)
   } catch (error) {
     handleError(error)
@@ -83,37 +87,37 @@ function handleError(error: unknown): void {
   if (isAxiosError<ValidationErrorResponse>(error) && error.response?.status === 422) {
     const errors = error.response.data.errors
     if (errors['token'] !== undefined && errors['token'].length > 0) {
-      tokenError.value = 'Ссылка недействительна или устарела. Запросите новую.'
+      tokenError.value = t('Ссылка недействительна или устарела. Запросите новую.')
       return
     }
-    fieldErrors.value = errors
+    fieldErrors.value = validation(errors)
     return
   }
-  generalError.value = 'Не удалось сбросить пароль. Попробуйте позже.'
+  generalError.value = t('Не удалось сбросить пароль. Попробуйте позже.')
 }
 </script>
 
 <template>
-  <AuthCard title="Новый пароль">
+  <AuthCard :title="t('Новый пароль')">
     <div v-if="!hasValidParams" role="alert" class="auth-alert">
-      <p>Ссылка для сброса пароля недействительна или устарела.</p>
+      <p>{{ t('Ссылка для сброса пароля недействительна или устарела.') }}</p>
       <p>
-        <RouterLink class="auth-link" :to="{ name: 'forgot-password' }">
-          Запросить новую ссылку
+        <RouterLink class="auth-link" :to="link('forgot-password')">
+          {{ t('Запросить новую ссылку') }}
         </RouterLink>
       </p>
     </div>
 
     <div v-else-if="successMessage" role="status" class="auth-status">
       <p>{{ successMessage }}</p>
-      <p>Сейчас вы будете перенаправлены на страницу входа…</p>
+      <p>{{ t('Сейчас вы будете перенаправлены на страницу входа…') }}</p>
     </div>
 
     <form v-else class="auth-form" novalidate @submit.prevent="handleSubmit">
       <p v-if="tokenError" role="alert" class="auth-alert">
         {{ tokenError }}
-        <RouterLink class="auth-link" :to="{ name: 'forgot-password' }">
-          Запросить новую ссылку
+        <RouterLink class="auth-link" :to="link('forgot-password')">
+          {{ t('Запросить новую ссылку') }}
         </RouterLink>
       </p>
 
@@ -133,7 +137,7 @@ function handleError(error: unknown): void {
       <AuthPasswordField
         id="password"
         v-model="password"
-        label="Новый пароль"
+        :label="t('Новый пароль')"
         autocomplete="new-password"
         :error="fieldErrors['password']?.[0] ?? null"
       />
@@ -141,20 +145,20 @@ function handleError(error: unknown): void {
       <AuthPasswordField
         id="password_confirmation"
         v-model="passwordConfirmation"
-        label="Повторите пароль"
+        :label="t('Повторите пароль')"
         autocomplete="new-password"
       />
 
       <p v-if="clientError" class="auth-error">{{ clientError }}</p>
 
       <button type="submit" class="auth-submit" :disabled="isSubmitting || !isFormValid">
-        {{ isSubmitting ? 'Сохранение…' : 'Установить новый пароль' }}
+        {{ isSubmitting ? t('Сохранение…') : t('Установить новый пароль') }}
       </button>
     </form>
 
     <template #footer>
       <p v-if="hasValidParams && !successMessage">
-        <RouterLink class="auth-link" :to="{ name: 'login' }">Вернуться ко входу</RouterLink>
+        <RouterLink class="auth-link" :to="link('login')">{{ t('Вернуться ко входу') }}</RouterLink>
       </p>
     </template>
   </AuthCard>

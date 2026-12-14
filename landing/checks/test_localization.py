@@ -39,7 +39,16 @@ class LocalizationTests(unittest.TestCase):
             for section in (header, start):
                 self.assertIn(f'href="/downloads/{ANDROID}" download', section)
                 self.assertIn(label, section)
-            self.assertIn('href="https://lk.napominalky.ru/login"', header)
+            suffix = '?lang=en' if lang == 'en' else ''
+            self.assertIn(f'href="https://lk.napominalky.ru/login{suffix}"', header)
+
+    def test_account_links_preserve_the_language_without_javascript(self):
+        for lang, suffix in [('en', '?lang=en'), ('ru', '')]:
+            for page in ('index.html', 'data.html'):
+                html = self.render(lang, page)
+                links = [part.split('"')[0] for part in html.split('href="https://lk.napominalky.ru/')[1:]]
+                expected = ['login', 'lk', 'login', 'lk', 'register'] if page == 'index.html' else ['login']
+                self.assertEqual(links, [route + suffix for route in expected])
 
     def test_russian_and_english_canonical_and_shared_assets(self):
         for lang, url in [('ru', RU), ('en', RU + 'en/')]:

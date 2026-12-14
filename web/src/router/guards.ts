@@ -1,5 +1,6 @@
 import type { Router } from 'vue-router'
 
+import { authTitle } from '@/components/auth/useAuthLocale'
 import { useAuthStore } from '@/stores/authStore'
 
 const GUEST_ROUTES = new Set(['login', 'register', 'forgot-password', 'reset-password'])
@@ -18,7 +19,7 @@ export function setupGuards(router: Router): void {
     const requiresAdmin = to.matched.some((record) => record.meta.requiresAdmin)
 
     if (requiresAuth && !auth.isAuthenticated) {
-      return { name: 'login', query: { redirect: to.fullPath } }
+      return { name: 'login', query: { redirect: to.fullPath, ...(to.query.lang === 'en' && { lang: 'en' }) } }
     }
 
     if (requiresAdmin && !auth.isAdmin) {
@@ -29,8 +30,12 @@ export function setupGuards(router: Router): void {
       return { name: 'lk-dashboard' }
     }
 
+    const authPage = typeof to.name === 'string' && (GUEST_ROUTES.has(to.name) || to.name === 'verify-email')
+    const english = authPage && to.query.lang === 'en'
+    document.documentElement.lang = english ? 'en' : 'ru'
     if (to.meta.title) {
-      document.title = `${to.meta.title} — Reminders App`
+      const title = english ? authTitle(to.meta.title) : to.meta.title
+      document.title = `${title} — Reminders App`
     }
 
     return true

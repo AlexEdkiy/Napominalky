@@ -8,6 +8,9 @@ import { useAuthStore } from '@/stores/authStore'
 import type { ValidationErrorResponse } from '@/types/api'
 import EmailVerificationNotice from '@/components/auth/EmailVerificationNotice.vue'
 import type { RegistrationResponse, RegisterPayload } from '@/types/auth'
+import { useAuthLocale } from '@/components/auth/useAuthLocale'
+
+const { t, link, validation } = useAuthLocale()
 
 const auth = useAuthStore()
 
@@ -37,21 +40,21 @@ async function handleSubmit(): Promise<void> {
 
 function handleError(error: unknown): void {
   if (isAxiosError<ValidationErrorResponse>(error) && error.response?.status === 422) {
-    errors.value = error.response.data.errors
+    errors.value = validation(error.response.data.errors)
     return
   }
-  generalError.value = 'Не удалось зарегистрироваться. Попробуйте позже.'
+  generalError.value = t('Не удалось зарегистрироваться. Попробуйте позже.')
 }
 </script>
 
 <template>
-  <AuthCard title="Регистрация">
+  <AuthCard :title="t('Регистрация')">
     <EmailVerificationNotice v-if="registration" :email="registration.email" :password="form.password" :message="registration.message" />
     <form v-else class="auth-form" novalidate @submit.prevent="handleSubmit">
       <p v-if="generalError" role="alert" class="auth-alert">{{ generalError }}</p>
 
       <div class="auth-field">
-        <label for="name">Имя</label>
+        <label for="name">{{ t('Имя') }}</label>
         <input id="name" v-model="form.name" type="text" autocomplete="name" required />
         <span v-if="errors.name" class="auth-field__error">{{ errors.name[0] }}</span>
       </div>
@@ -65,7 +68,7 @@ function handleError(error: unknown): void {
       <AuthPasswordField
         id="password"
         v-model="form.password"
-        label="Пароль"
+        :label="t('Пароль')"
         autocomplete="new-password"
         :error="errors.password?.[0] ?? null"
       />
@@ -73,19 +76,20 @@ function handleError(error: unknown): void {
       <AuthPasswordField
         id="password_confirmation"
         v-model="form.password_confirmation"
-        label="Повторите пароль"
+        :label="t('Повторите пароль')"
         autocomplete="new-password"
+        :error="errors.password_confirmation?.[0] ?? null"
       />
 
       <button type="submit" class="auth-submit" :disabled="isSubmitting">
-        {{ isSubmitting ? 'Регистрация…' : 'Зарегистрироваться' }}
+        {{ isSubmitting ? t('Регистрация…') : t('Зарегистрироваться') }}
       </button>
     </form>
 
     <template #footer>
       <p>
-        Уже есть аккаунт?
-        <RouterLink class="auth-link" :to="{ name: 'login' }">Войти</RouterLink>
+        {{ t('Уже есть аккаунт?') }}
+        <RouterLink class="auth-link" :to="link('login')">{{ t('Войти') }}</RouterLink>
       </p>
     </template>
   </AuthCard>
