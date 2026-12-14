@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 
 import ShareTextButton from '@/components/common/ShareTextButton'
+import { useAuthStore } from '@/stores/authStore'
 import { listShareText } from '@/utils/shareText'
 import AttributesSheet from '@/components/lists/AttributesSheet'
 import CommentsSheet from '@/components/lists/CommentsSheet'
@@ -83,7 +84,11 @@ export default function ListDetailScreen() {
   const accentColor = list?.type === 'tasks' ? colors.amber : colors.accent
   const accentBg = list?.type === 'tasks' ? colors.amberBg : colors.accentSoftBg
   const listType: ListType = list?.type ?? 'goods'
-  const isTasks = listType === 'tasks'
+  const statusesEnabled = useAuthStore((s) => s.user?.task_statuses_enabled !== false)
+  const showStatuses = listType === 'tasks' && statusesEnabled
+  useEffect(() => {
+    if (!showStatuses) setStatusTarget(null)
+  }, [showStatuses])
   const attributesItem = items.find((i) => i.uuid === attributesItemUuid)
   const commentsItem = items.find((i) => i.uuid === commentsItemUuid)
   const statusItem =
@@ -122,7 +127,7 @@ export default function ListDetailScreen() {
 
   /** Выбор в шторке статуса: задача (в т.ч. «Авто») либо пункт (без «Авто»). */
   const handleSelectStatus = (value: StatusSheetValue): void => {
-    if (statusTarget === null) return
+    if (!showStatuses || statusTarget === null) return
     if (statusTarget.kind === 'list') {
       setListStatus.mutate({ uuid: listUuid, status: value })
     } else if (value !== 'auto') {
@@ -172,7 +177,7 @@ export default function ListDetailScreen() {
       {/* DEF-06: кастомная шапка — ← + название + «Удалить» */}
       <CustomHeader
         title={list.title}
-        shareText={listShareText(list.title, listType, items)}
+        shareText={listShareText(list.title, listType, items, showStatuses)}
         shareDisabled={itemsLoading || itemsError || addItem.isPending || updateItem.isPending
           || checkItem.isPending || deleteItem.isPending || setItemStatus?.isPending}
         onBack={() => router.back()}
@@ -199,8 +204,9 @@ export default function ListDetailScreen() {
               onIncreaseQuantity={(uuid) => incrementQuantity.mutate(uuid)}
               listType={listType}
               onToggle={(itemUuid, checked) => checkItem.mutate({ uuid: itemUuid, checked })}
+              showStatus={showStatuses}
               onOpenStatus={
-                isTasks
+                showStatuses
                   ? (itemUuid) => setStatusTarget({ kind: 'item', itemUuid })
                   : undefined
               }
@@ -228,9 +234,9 @@ export default function ListDetailScreen() {
                 isEmpty={items.length === 0}
                 emptyHint={emptyHint}
                 emptySubHint={emptySubHint}
-                listStatus={isTasks ? list.status : undefined}
+                listStatus={showStatuses ? list.status : undefined}
                 statusIsManual={list.statusIsManual}
-                onOpenListStatus={() => setStatusTarget({ kind: 'list' })}
+                onOpenListStatus={showStatuses ? () => setStatusTarget({ kind: 'list' }) : undefined}
               />
             </View>
           }
@@ -276,7 +282,7 @@ export default function ListDetailScreen() {
 
         {/* Шторка статуса: задача — 4 статуса + «Авто»; пункт — без «Авто» */}
         <StatusSheet
-          visible={statusTarget !== null}
+          visible={showStatuses && statusTarget !== null}
           title={statusTarget?.kind === 'list' ? t("Статус задачи") : t("Статус пункта")}
           current={
             statusTarget?.kind === 'list' ? list.status : statusItem?.status ?? 'new'

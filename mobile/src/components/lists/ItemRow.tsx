@@ -18,6 +18,7 @@ interface ItemRowProps {
   onIncreaseQuantity?: ((uuid: string) => void) | undefined
   item: ShoppingListItem
   listType: ListType
+  showStatus?: boolean
   onToggle: (uuid: string, checked: boolean) => void
   /** Тап по бейджу статуса пункта (только tasks) — открыть меню смены. */
   onOpenStatus?: ((uuid: string) => void) | undefined
@@ -43,6 +44,7 @@ const ItemRowComponent: React.FC<ItemRowProps> = ({
   dragging = false,
   onIncreaseQuantity,
   listType,
+  showStatus = true,
   onToggle,
   onOpenStatus,
   commentsCount = 0,
@@ -67,7 +69,7 @@ const ItemRowComponent: React.FC<ItemRowProps> = ({
     item.deadline != null || item.reminderAt !== null || hasLink || tags.length > 0
   const hasMetaIndicator = item.reminderAt !== null || hasLink
   const hasMetaLine =
-    isTask || hasDeadlineChip || hasMetaIndicator || tags.length > 0 || commentsCount > 0
+    (isTask && showStatus) || hasDeadlineChip || hasMetaIndicator || tags.length > 0 || commentsCount > 0
 
   // Свайп влево = inline-подтверждение: удаляет только тап по кнопке «Удалить».
   const handleSwipeDelete = (): void => {
@@ -154,6 +156,7 @@ const ItemRowComponent: React.FC<ItemRowProps> = ({
             <MetaLine
               item={item}
               isTask={isTask}
+              showStatus={showStatus}
               tags={tags}
               accentColor={accentColor}
               accentBg={accentBg}

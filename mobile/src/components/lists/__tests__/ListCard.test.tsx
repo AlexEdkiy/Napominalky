@@ -2,7 +2,8 @@
 jest.mock('@/db/client', () => ({ db: {} }))
 
 import React from 'react'
-import { render } from '@testing-library/react-native'
+import { useAuthStore } from '@/stores/authStore'
+import { act, render } from '@testing-library/react-native'
 
 import ListCard from '../ListCard'
 import type { ShoppingList } from '@/db/repositories/shoppingListsRepo'
@@ -182,4 +183,18 @@ describe('ListCard — бейдж статуса задачи (только task
     )
     expect(queryByTestId('list-status-badge')).toBeNull()
   })
+})
+
+it('restores the manual status on an already mounted task card when the profile changes', async () => {
+  const user = { uuid: 'a', name: null, email: 'a@example.com', is_admin: false, sync_enabled: false, created_at: '' }
+  const task = makeList({ type: 'tasks', status: 'postponed', statusIsManual: true })
+  const screen = await render(<ListCard list={task} onPress={jest.fn()} />)
+  try {
+    await act(async () => { useAuthStore.setState({ user: { ...user, task_statuses_enabled: false } }) })
+    expect(screen.queryByTestId('list-status-badge')).toBeNull()
+    await act(async () => { useAuthStore.setState({ user: { ...user, task_statuses_enabled: true } }) })
+    expect(screen.getByText('Отложена')).toBeTruthy()
+  } finally {
+    await act(async () => { useAuthStore.setState({ user: null }) })
+  }
 })

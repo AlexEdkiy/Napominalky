@@ -12,6 +12,7 @@ import { formatDeadlineDisplay } from '@/utils/datetime'
 interface MetaLineProps {
   item: ShoppingListItem
   isTask: boolean
+  showStatus: boolean
   tags: string[]
   accentColor: string
   accentBg: string
@@ -30,6 +31,7 @@ interface MetaLineProps {
 const MetaLine: React.FC<MetaLineProps> = ({
   item,
   isTask,
+  showStatus,
   tags,
   accentColor,
   accentBg,
@@ -42,7 +44,7 @@ const MetaLine: React.FC<MetaLineProps> = ({
   return (
     <View style={styles.metaLine}>
       {/* Бейдж статуса пункта — только для tasks; goods без статусов */}
-      {isTask && (
+      {isTask && showStatus && (
         <StatusBadge
           status={item.status}
           testID="item-status-badge"

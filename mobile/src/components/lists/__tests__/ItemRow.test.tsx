@@ -426,3 +426,13 @@ describe('ItemRow — тапы по контролам не конфликтую
     expect(nestedInName).toBe(false)
   })
 })
+
+it('hides just the status chip and restores the saved value on the same item', async () => {
+  const item = { ...baseItem(), status: 'in_progress' as const, tags: JSON.stringify(['Работа']) }
+  const row = (visible: boolean) => <ItemRow item={item} listType="tasks" showStatus={visible} onToggle={jest.fn()} />
+  const screen = await render(row(false))
+  expect(screen.queryByTestId('item-status-badge')).toBeNull()
+  expect(screen.getByText('#Работа')).toBeTruthy()
+  await screen.rerender(row(true))
+  expect(screen.getByText('В работе')).toBeTruthy()
+})
