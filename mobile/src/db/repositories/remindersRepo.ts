@@ -111,7 +111,10 @@ const toReminder = (row: ReminderRow): Reminder => ({
 export class RemindersRepository {
   private readonly base: BaseRepository<typeof reminders & SyncTable>
 
-  public constructor(private readonly db: Database = defaultDb) {
+  public constructor(
+    private readonly db: Database = defaultDb,
+    private readonly schedule = rescheduleReminder,
+  ) {
     this.base = new BaseRepository(
       reminders as typeof reminders & SyncTable,
       'reminder',
@@ -353,7 +356,7 @@ export class RemindersRepository {
       if (!row.notificationId) return null
       await cancelReminder(row.notificationId)
     } else {
-      id = await rescheduleReminder(
+      id = await this.schedule(
         { ...toSchedulable(toReminder(row)), scope: databaseScope(this.db) }, row.notificationId ?? null,
       )
     }

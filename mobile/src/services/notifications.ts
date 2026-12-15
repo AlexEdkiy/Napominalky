@@ -86,13 +86,7 @@ export const REMINDER_ACTION_COMPLETE = 'reminder-complete'
 /** actionIdentifier кнопки «Отложить на 10 мин» в уведомлении напоминания. */
 export const REMINDER_ACTION_SNOOZE_10M = 'reminder-snooze-10m'
 
-/**
- * Регистрирует категорию уведомлений напоминаний с управляющими кнопками
- * «Выполнено» и «Отложить на 10 мин». Обе кнопки НЕ открывают приложение
- * (opensAppToForeground: false) — действие обрабатывается фоновым
- * response-листенером (useNotifications), а при убитом приложении — через
- * getLastNotificationResponseAsync на следующем старте. Идемпотентна.
- */
+/** Android delivers actions to notificationTask even when the UI is absent. */
 export const ensureReminderNotificationCategory = async (): Promise<void> => {
   const language = getLanguage()
   if (reminderCategoryLanguage === language) return
@@ -184,8 +178,10 @@ export const DAILY_START = 'daily-start:'
 
 export const scheduleReminder = async (
   reminder: SchedulableReminder,
+  // Headless tasks bind this guard to a verified account without switching the UI database.
+  current = () => notificationsAllowed() && reminder.scope === activeDatabaseScope(),
 ): Promise<string | null> => {
-  if (!notificationsAllowed() || reminder.scope !== activeDatabaseScope()) return null
+  if (!current()) return null
   const version = preferenceVersion
   const now = new Date()
   const start = new Date(reminder.remind_at)
@@ -199,7 +195,7 @@ export const scheduleReminder = async (
 
   await ensureAndroidNotificationChannel()
   await ensureReminderNotificationCategory()
-  if (!(await hasNotificationPermission()) || !notificationsAllowed() || version !== preferenceVersion || reminder.scope !== activeDatabaseScope()) return null
+  if (!(await hasNotificationPermission()) || !current() || version !== preferenceVersion) return null
 
   const data: ReminderNotificationData = { type: 'reminder', uuid: reminder.uuid, scope: reminder.scope }
   const content = {
@@ -227,7 +223,7 @@ export const scheduleReminder = async (
       throw error
     }
   }
-  if (!notificationsAllowed() || version !== preferenceVersion || reminder.scope !== activeDatabaseScope()) {
+  if (!current() || version !== preferenceVersion) {
     await cancelReminder(identifier)
     return null
   }
@@ -263,9 +259,10 @@ export const cancelReminder = async (
 export const rescheduleReminder = async (
   reminder: SchedulableReminder,
   oldNotificationId: string | null,
+  current?: () => boolean,
 ): Promise<string | null> => {
   await cancelReminder(oldNotificationId)
-  return scheduleReminder(reminder)
+  return scheduleReminder(reminder, current)
 }
 
 /**

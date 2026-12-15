@@ -11,6 +11,7 @@ jest.mock('@/db/repositories/remindersRepo', () => ({
   remindersRepo: {
     resumeDailyAlarms: jest.fn(async () => undefined),
     completeReminder: jest.fn(async () => null),
+    getReminderByUuid: jest.fn(async () => ({ snoozedUntil: null, isCompleted: false })),
     snoozeReminder: jest.fn(async () => null),
   },
 }))

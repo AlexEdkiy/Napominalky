@@ -12,8 +12,6 @@ import {
   notificationBelongsToSession,
   ensureAndroidNotificationChannel,
   ensureReminderNotificationCategory,
-  REMINDER_ACTION_COMPLETE,
-  REMINDER_ACTION_SNOOZE_10M,
 } from '@/services/notifications'
 import { reconcileNotificationSettings } from '@/services/notificationsBootstrap'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -22,9 +20,7 @@ import {
   parseNotificationData,
   reminderRoute,
 } from '@/services/deepLinks'
-
-/** Отсрочка кнопки «Отложить на 10 мин» в уведомлении. */
-const SNOOZE_ACTION_MS = 10 * 60 * 1000
+import { parseReminderAction, runReminderAction } from '@/services/reminderActions'
 
 interface UseNotificationsResult {
   granted: boolean
@@ -64,35 +60,17 @@ export const handleNotificationResponse = async (
   queryClient: QueryClient,
 ): Promise<void> => {
   if (response === null || !notificationBelongsToSession(responseData(response))) return
-  const link = parseNotificationData(responseData(response))
-
-  if (link?.type === 'reminder' && response.actionIdentifier === REMINDER_ACTION_COMPLETE) {
-    await remindersRepo.completeReminder(link.uuid)
-    await dismissAndInvalidate(response, queryClient)
+  const action = parseReminderAction(response)
+  if (action) {
+    try {
+      await runReminderAction(action, remindersRepo, () => notificationBelongsToSession(action.data))
+    } finally {
+      // A native alarm or dismissal error may occur after SQLite has committed.
+      await queryClient.invalidateQueries({ queryKey: QueryKeys.reminders.all })
+    }
     return
   }
-
-  if (link?.type === 'reminder' && response.actionIdentifier === REMINDER_ACTION_SNOOZE_10M) {
-    const snoozedUntil = new Date(Date.now() + SNOOZE_ACTION_MS).toISOString()
-    await remindersRepo.snoozeReminder(link.uuid, snoozedUntil)
-    await dismissAndInvalidate(response, queryClient)
-    return
-  }
-
   navigateFromResponse(response)
-}
-
-/** Убирает сработавшее уведомление из шторки и обновляет кэш напоминаний. */
-const dismissAndInvalidate = async (
-  response: Notifications.NotificationResponse,
-  queryClient: QueryClient,
-): Promise<void> => {
-  try {
-    await Notifications.dismissNotificationAsync(response.notification.request.identifier)
-  } catch {
-    // Уведомление могло быть уже закрыто пользователем/системой.
-  }
-  await queryClient.invalidateQueries({ queryKey: QueryKeys.reminders.all })
 }
 
 /**
