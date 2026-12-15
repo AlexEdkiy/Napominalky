@@ -1,3 +1,4 @@
+import { useSettingsStore } from '@/stores/settingsStore'
 import React from 'react'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { PermissionsAndroid } from 'react-native'
@@ -31,6 +32,7 @@ const emit = async (state: VoiceEvent['state'], text: string[] = []) => {
 }
 beforeEach(() => {
   jest.clearAllMocks()
+  useSettingsStore.setState({ voiceEnabled: true, isHydrated: true })
   native.installed.mockReturnValue(true)
   native.start.mockReturnValue(true)
   native.addListener.mockImplementation((_, cb) => {

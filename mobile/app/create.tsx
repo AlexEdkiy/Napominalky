@@ -1,9 +1,9 @@
 import { t, useLanguage } from '@/i18n'
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Platform,
   Pressable,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -11,6 +11,9 @@ import {
 import { router, Stack } from 'expo-router'
 import { Ionicons, MaterialIcons } from '@expo/vector-icons'
 
+import VoiceNote from '@/components/voice/VoiceNote'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useVoiceMode } from '@/hooks/useVoiceMode'
 import { useTheme } from '@/theme'
 import { typography } from '@/theme/typography'
 
@@ -99,9 +102,14 @@ const OptionCard: React.FC<OptionCardProps> = ({ option, colors }) => {
 export default function CreateScreen() {
   useLanguage()
   const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
+  const localSpeech = useVoiceMode()
+  const [voice, setVoice] = useState(false)
+  React.useEffect(() => { if (!localSpeech) setVoice(false) }, [localSpeech])
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.screenBg }]}>
+    <View style={[styles.safe, { backgroundColor: colors.screenBg, paddingTop: insets.top,
+      paddingBottom: insets.bottom }]}>
       <Stack.Screen
         options={{
           presentation: 'modal',
@@ -121,7 +129,22 @@ export default function CreateScreen() {
         <Text style={[styles.appBarTitle, { color: colors.textPrimary }]}>{t("Создать")}</Text>
         <View style={styles.appBarSpacer} />
       </View>
-      <View style={styles.list}>
+      <ScrollView contentContainerStyle={styles.list}>
+        {localSpeech && (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Создать голосом')}
+            onPress={() => setVoice(true)}
+            style={({ pressed }) => [styles.card, { backgroundColor: colors.accentSoftBg },
+              pressed && styles.cardPressed]}>
+            <View style={[styles.iconWrap, { backgroundColor: colors.accent }]}>
+              <Ionicons name="mic" size={28} color="#fff" />
+            </View>
+            <View style={styles.texts}>
+              <Text style={[styles.optionLabel, { color: colors.textPrimary }]}>{t('Создать голосом')}</Text>
+              <Text style={[styles.optionHint, { color: colors.textSecondary }]}>{t('Заметка одной фразой')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.accent} />
+          </Pressable>
+        )}
         {OPTIONS.map((opt) => (
           <OptionCard
             key={opt.route}
@@ -134,8 +157,10 @@ export default function CreateScreen() {
             }}
           />
         ))}
-      </View>
-    </SafeAreaView>
+      </ScrollView>
+      {voice && localSpeech && <VoiceNote engine={localSpeech} close={() => setVoice(false)}
+        saved={() => { setVoice(false); router.back() }} />}
+    </View>
   )
 }
 

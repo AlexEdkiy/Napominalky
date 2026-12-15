@@ -9,11 +9,13 @@ interface SettingsData {
   theme: Theme
   notificationsEnabled: boolean
   syncEnabled: boolean
+  voiceEnabled: boolean
 }
 
 interface SettingsState extends SettingsData {
   isHydrated: boolean
   notificationsError: string | null
+  setVoiceEnabled: (enabled: boolean) => Promise<void>
   setTheme: (theme: Theme) => Promise<void>
   setNotificationsEnabled: (enabled: boolean) => Promise<void>
   setSyncEnabled: (enabled: boolean) => Promise<void>
@@ -24,11 +26,12 @@ const DEFAULTS: SettingsData = {
   theme: 'system',
   notificationsEnabled: true,
   syncEnabled: false,
+  voiceEnabled: false,
 }
 
 let pendingWrite = Promise.resolve()
-function persist(data: SettingsData): Promise<void> {
-  const json = JSON.stringify(data)
+function persist({ theme, notificationsEnabled, syncEnabled, voiceEnabled }: SettingsData): Promise<void> {
+  const json = JSON.stringify({ theme, notificationsEnabled, syncEnabled, voiceEnabled })
   const write = pendingWrite.then(() => SecureStore.setItemAsync(SETTINGS_KEY, json))
   pendingWrite = write.catch(() => {})
   return write
@@ -41,20 +44,28 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setTheme: async (theme: Theme): Promise<void> => {
     set({ theme })
-    const { notificationsEnabled, syncEnabled } = get()
-    await persist({ theme, notificationsEnabled, syncEnabled })
+    await persist(get())
   },
 
   setNotificationsEnabled: async (enabled: boolean): Promise<void> => {
     set({ notificationsEnabled: enabled })
-    const { theme, syncEnabled } = get()
-    await persist({ theme, notificationsEnabled: enabled, syncEnabled })
+    await persist(get())
   },
 
   setSyncEnabled: async (enabled: boolean): Promise<void> => {
     set({ syncEnabled: enabled })
-    const { theme, notificationsEnabled } = get()
-    await persist({ theme, notificationsEnabled, syncEnabled: enabled })
+    await persist(get())
+  },
+
+  setVoiceEnabled: async (enabled: boolean): Promise<void> => {
+    const previous = get().voiceEnabled
+    set({ voiceEnabled: enabled })
+    try {
+      await persist(get())
+    } catch (error) {
+      if (get().voiceEnabled === enabled) set({ voiceEnabled: previous })
+      throw error
+    }
   },
 
   hydrate: async (): Promise<void> => {
@@ -65,6 +76,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         if (typeof parsed === 'object' && parsed !== null) {
           const data = parsed as Partial<SettingsData>
           set({
+            voiceEnabled: data.voiceEnabled === true,
             theme: isTheme(data.theme) ? data.theme : DEFAULTS.theme,
             notificationsEnabled: typeof data.notificationsEnabled === 'boolean'
               ? data.notificationsEnabled

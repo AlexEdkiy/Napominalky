@@ -1,12 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { AppState, Keyboard, Linking, Modal, PermissionsAndroid, Pressable, ScrollView,
+import React, { useRef, useState } from 'react'
+import { Keyboard, Modal, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { activeDatabaseScope } from '@/db/databaseScope'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
 import { t, useLanguage } from '@/i18n'
-import { localSpeech, type LocalSpeech, type VoiceEvent } from '@/services/localSpeech'
+import { useVoiceMode } from '@/hooks/useVoiceMode'
+import type { LocalSpeech } from '@/services/localSpeech'
+import { useVoiceCapture } from './useVoiceCapture'
 import { useTheme } from '@/theme'
 import { DICTATION_LIMIT, insertSpeech, reviewLines, validNames, type Selection } from '@/utils/dictation'
 
@@ -19,12 +21,11 @@ interface Props {
   onAddNames?: ((names: string[]) => void) | undefined
 }
 
-type Phase = VoiceEvent['state'] | 'install' | 'starting' | 'permission' | 'empty' | 'busy'
-let sequence = 0
-
 export default function VoiceInput(props: Props) {
   const { colors } = useTheme()
   const [open, setOpen] = useState(false)
+  const localSpeech = useVoiceMode()
+  React.useEffect(() => { if (!localSpeech) setOpen(false) }, [localSpeech])
   if (!localSpeech) return null
   return (
     <>
@@ -47,92 +48,19 @@ function VoicePanel({ engine, close, label, value, onChange, selection, multilin
   const [initial] = useState(() => ({
     value, selection: selection?.current, scope: activeDatabaseScope(), language,
   }))
-  const [phase, setPhase] = useState<Phase>(() => engine.installed(language) ? 'ready' : 'install')
   const transcript = useRef<ScrollView>(null)
-  const [seconds, setSeconds] = useState(0)
-  const [percent, setPercent] = useState(0)
-  const [draft, setDraft] = useState('')
   const [problem, setProblem] = useState('')
-  const active = useRef<string | null>(null)
-  const closed = useRef(false)
   const batch = !!onAddNames
+  const capture = useVoiceCapture(engine, initial.language, close, batch ? 'batch' : 'field')
+  const { phase, seconds, draft, setDraft, dismiss, recording, download, waiting } = capture
   const lines = reviewLines(draft)
   const next = insertSpeech(initial.value, multiline ? draft : lines.join(' '), initial.selection)
   const review = phase === 'review'
-  const recording = phase === 'listening'
   const valid = lines.length > 0 && (batch ? validNames(lines) : multiline || validNames([next]))
 
-  useEffect(() => {
-    if (!recording) return
-    const started = Date.now()
-    const timer = setInterval(() => setSeconds(Math.min(60, Math.floor((Date.now() - started) / 1000))), 1000)
-    return () => clearInterval(timer)
-  }, [recording])
-
-  const dismiss = () => {
-    closed.current = true
-    if (active.current) engine.cancel(active.current)
-    active.current = null
-    close()
-  }
-  const begin = async (download: boolean) => {
-    if (active.current || closed.current) return
-    const id = String(++sequence)
-    active.current = id
-    setProblem('')
-    setPercent(0)
-    setSeconds(0)
-    setPhase(download ? 'downloading' : 'starting')
-    try {
-      if (!download) {
-        const permission = PermissionsAndroid.PERMISSIONS.RECORD_AUDIO
-        const allowed = await PermissionsAndroid.check(permission) ||
-          await PermissionsAndroid.request(permission) === PermissionsAndroid.RESULTS.GRANTED
-        if (closed.current || active.current !== id) return
-        if (!allowed) {
-          active.current = null
-          setPhase('permission')
-          return
-        }
-      }
-      if (!engine.start(id, initial.language, download)) {
-        active.current = null
-        setPhase('busy')
-      }
-    } catch {
-      active.current = null
-      if (!closed.current) setPhase('failed')
-    }
-  }
-
-  useEffect(() => {
-    closed.current = false
-    const events = engine.addListener('onVoice', event => {
-      if (event.id !== active.current || closed.current) return
-      if (event.state === 'downloading') return setPercent(event.percent)
-      if (event.state !== 'listening') active.current = null
-      if (event.state === 'review' || event.state === 'listening') {
-        const result = event.text.filter(Boolean).join(batch ? '\n' : ' ')
-        setDraft(result)
-        if (!result && event.state === 'review') return setPhase('empty')
-      }
-      setPhase(event.state)
-    })
-    const background = AppState.addEventListener('change', state => {
-      if (state === 'background') dismiss()
-    })
-    if (engine.installed(initial.language)) void begin(false)
-    return () => {
-      closed.current = true
-      events.remove()
-      background.remove()
-      if (active.current) engine.cancel(active.current)
-      active.current = null
-    }
-  }, [engine, initial])
-
+  const applied = useRef(false)
   const apply = () => {
-    if (!valid || closed.current) return
+    if (!valid || applied.current) return
     if (initial.scope !== activeDatabaseScope() || initial.language !== language) return dismiss()
     if (value !== initial.value) {
       setProblem(t('Поле изменилось. Скопируйте текст и откройте диктовку заново.'))
@@ -147,27 +75,15 @@ function VoicePanel({ engine, close, label, value, onChange, selection, multilin
           selection.current = { start: caret, end: caret }
         }
       }
+      applied.current = true
       dismiss()
     } catch {
       setProblem(t('Не удалось добавить пункты. Проверьте список и повторите.'))
     }
   }
 
-  const ready = phase === 'ready'
-  const download = phase === 'install' || phase === 'downloading' || phase === 'storage' ||
-    ((phase === 'busy' || phase === 'failed') && !engine.installed(initial.language))
-  const waiting = phase === 'starting' || phase === 'downloading'
   const help = () => {
-    if (phase === 'permission') return t('Разрешите доступ к микрофону в настройках приложения.')
-    if (phase === 'storage') return t('Недостаточно места для распаковки модели. Освободите 160 МБ.')
-    if (phase === 'failed') return download ? t('Не удалось загрузить модель. Проверьте соединение.') :
-      t('Не удалось начать запись. Проверьте микрофон и повторите.')
-    if (phase === 'busy') return t('Предыдущая операция завершается. Повторите через несколько секунд.')
-    if (phase === 'empty') return t('Речь не распознана. Попробуйте ещё раз.')
-    if (phase === 'downloading') return percent === 100 ? t('Проверяем модель…') : t('Загрузка модели — {0}%', [percent])
-    if (download) return t('Загрузите модель Vosk один раз. После этого диктовка работает без интернета. Звук остаётся на телефоне.')
-    if (ready) return t('Модель готова. Нажмите «Говорить», когда будете готовы.')
-    if (phase === 'starting') return t('Подготовка микрофона…')
+    if (capture.hint) return capture.hint
     if (recording) return batch ? t('Говорите, делая паузы между пунктами. До 60 секунд.') : t('Говорите. До 60 секунд.')
     if (!lines.length) return t('Введите текст.')
     if (batch && lines.length > DICTATION_LIMIT) return t('За раз можно добавить до {0} пунктов.', [DICTATION_LIMIT])
@@ -176,14 +92,8 @@ function VoicePanel({ engine, close, label, value, onChange, selection, multilin
       t('Проверьте текст перед вставкой.')
   }
   const action = review ? (batch ? t('Добавить ({0})', [lines.length]) : t('Вставить')) :
-    recording ? t('Стоп') : phase === 'permission' ? t('Настройки') :
-    download ? t('Скачать') : t('Говорить')
-  const press = () => {
-    if (review) return apply()
-    if (recording && active.current) return engine.stop(active.current)
-    if (phase === 'permission') return void Linking.openSettings().catch(() => setPhase('failed'))
-    void begin(download)
-  }
+    capture.action
+  const press = review ? apply : capture.press
   return (
     <Modal visible animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
       <View {...frameProps} style={[styles.page, { backgroundColor: colors.screenBg, paddingTop: insets.top + 10,

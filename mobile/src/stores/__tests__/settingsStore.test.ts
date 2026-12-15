@@ -14,6 +14,7 @@ beforeEach(() => {
     theme: 'system',
     notificationsEnabled: true,
     syncEnabled: false,
+    voiceEnabled: false,
     isHydrated: false,
   })
 })
@@ -90,4 +91,30 @@ it('persists rapid toggle changes in order', async () => {
   const on = useSettingsStore.getState().setSyncEnabled(true)
   await Promise.all([off, on])
   expect(JSON.parse(mockSetItem.mock.calls.at(-1)[1]).syncEnabled).toBe(true)
+})
+
+it('keeps voice opt-in on the device across restarts and unrelated preference changes', async () => {
+  mockGetItem.mockResolvedValueOnce('{"theme":"dark","notificationsEnabled":true}')
+  await useSettingsStore.getState().hydrate()
+  expect(useSettingsStore.getState().voiceEnabled).toBe(false)
+  await useSettingsStore.getState().setVoiceEnabled(true)
+  await useSettingsStore.getState().setTheme('light')
+  await useSettingsStore.getState().setSyncEnabled(false)
+  await useSettingsStore.getState().setNotificationsEnabled(false)
+  const saved = mockSetItem.mock.calls.at(-1)[1]
+  expect(JSON.parse(saved)).toMatchObject({ theme: 'light', voiceEnabled: true, notificationsEnabled: false })
+  useSettingsStore.setState({ voiceEnabled: false })
+  mockGetItem.mockResolvedValueOnce(saved)
+  await useSettingsStore.getState().hydrate()
+  expect(useSettingsStore.getState().voiceEnabled).toBe(true)
+  await useSettingsStore.getState().setVoiceEnabled(false)
+  expect(JSON.parse(mockSetItem.mock.calls.at(-1)[1]).voiceEnabled).toBe(false)
+})
+
+it('does not silently enable voice for invalid data or failed storage writes', async () => {
+  mockGetItem.mockResolvedValueOnce('{"voiceEnabled":"false"}')
+  await useSettingsStore.getState().hydrate()
+  mockSetItem.mockRejectedValueOnce(new Error('unavailable'))
+  await expect(useSettingsStore.getState().setVoiceEnabled(true)).rejects.toThrow('unavailable')
+  expect(useSettingsStore.getState().voiceEnabled).toBe(false)
 })

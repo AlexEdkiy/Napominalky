@@ -1,3 +1,4 @@
+import VoiceNoteHelp from '@/components/voice/VoiceNoteHelp'
 import VoiceInput from '@/components/voice/VoiceInput'
 import HeaderCreateButton from '@/components/common/HeaderCreateButton'
 import { useKeyboardFrame } from '@/hooks/useKeyboardFrame'
@@ -198,7 +199,10 @@ const NoteForm: React.FC<NoteFormProps> = ({
         {/* Заголовок */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <SectionLabel text={t("Заголовок")} />
-          <VoiceInput label={t("Заголовок заметки")} value={title} onChange={handleTitle} />
+          <View style={{ flexDirection: 'row' }}>
+            <VoiceNoteHelp />
+            <VoiceInput label={t("Заголовок заметки")} value={title} onChange={handleTitle} />
+          </View>
         </View>
         <TextInput
           {...editor.title}

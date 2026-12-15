@@ -1,7 +1,8 @@
 import LanguageSelector from '@/components/settings/LanguageSelector'
 import { t, useLanguage } from '@/i18n'
 import { router } from 'expo-router'
-import React from 'react'
+import React, { useState } from 'react'
+import { localSpeech } from '@/services/localSpeech'
 import {
   ScrollView,
   StyleSheet,
@@ -26,7 +27,7 @@ const THEME_CYCLE: Theme[] = ['system', 'light', 'dark']
 export default function SettingsScreen() {
   useLanguage()
   const {
-    theme,
+    theme, voiceEnabled, setVoiceEnabled,
     notificationsEnabled,
     taskStatusesEnabled, toggleTaskStatuses, canEditStatuses, isSavingStatuses, statusesError,
     syncEnabled,
@@ -37,6 +38,16 @@ export default function SettingsScreen() {
   } = useSettings()
 
   const { colors } = useTheme()
+
+  const [savingVoice, setSavingVoice] = useState(false)
+  const [voiceError, setVoiceError] = useState(false)
+  const toggleVoice = async (enabled: boolean) => {
+    setSavingVoice(true)
+    setVoiceError(false)
+    try { await setVoiceEnabled(enabled) }
+    catch { setVoiceError(true) }
+    finally { setSavingVoice(false) }
+  }
 
   const handleThemePress = (): void => {
     const currentIndex = THEME_CYCLE.indexOf(theme)
@@ -60,6 +71,17 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>{t("Язык")}</Text>
         <LanguageSelector />
       </View>
+
+      {localSpeech && (
+        <View style={[styles.section, { backgroundColor: colors.surface }]}>
+          <SettingRow label={t('Голосовой режим')}
+            hint={voiceError ? t('Не удалось сохранить настройку на устройстве.') :
+              t('На этом устройстве. Добавляет «Создать голосом» в меню «+» на главной и микрофоны в полях. Модель загружается при первом использовании.')}
+            right={<Switch accessibilityLabel={t('Голосовой режим')} value={voiceEnabled}
+              disabled={!isHydrated || savingVoice} onValueChange={toggleVoice} />}
+          />
+        </View>
+      )}
 
       <View style={[styles.section, { backgroundColor: colors.surface }]}>
         <Text style={styles.sectionTitle}>{t("Внешний вид")}</Text>
