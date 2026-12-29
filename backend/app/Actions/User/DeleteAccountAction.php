@@ -16,12 +16,16 @@ final class DeleteAccountAction
 
     public function __invoke(User $user): void
     {
-        $this->avatars->delete($user);
+        $avatarPath = $user->avatar_path;
 
-        DB::transaction(function () use ($user): void {
+        DB::transaction(function () use ($user, $avatarPath): void {
             $user->tokens()->delete();
             $user->devices()->delete();
-            $user->delete();
+            $user->forceDelete();
+
+            DB::afterCommit(function () use ($avatarPath): void {
+                $this->avatars->deleteByPath($avatarPath);
+            });
         });
     }
 }

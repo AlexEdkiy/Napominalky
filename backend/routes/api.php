@@ -124,7 +124,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         });
 
         // Account deletion (FR-42)
-        Route::delete('account', DeleteAccountController::class)->name('account.destroy');
+        Route::delete('account', DeleteAccountController::class)
+            ->middleware('throttle:6,1')
+            ->name('account.destroy');
 
         // Notes (FR-5..FR-11) — route model binding {note} по uuid (getRouteKeyName)
         Route::prefix('notes')->name('notes.')->group(function (): void {

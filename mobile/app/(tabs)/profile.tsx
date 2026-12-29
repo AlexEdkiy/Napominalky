@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import {
   Alert,
   Image,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -26,9 +27,9 @@ import { useTheme } from '@/theme'
 import { typography } from '@/theme/typography'
 
 export default function ProfileScreen(): React.JSX.Element {
-  useLanguage()
+  const language = useLanguage()
   const { colors } = useTheme()
-  const { user, isAuthenticated, guestMode, logout } = useAuth()
+  const { user, isAuthenticated, guestMode, logout, deleteAccount } = useAuth()
 
   const profileLoading = useAuthStore((s) => s.profileLoading)
   const profileError = useAuthStore((s) => s.profileError)
@@ -49,6 +50,35 @@ export default function ProfileScreen(): React.JSX.Element {
         onPress: () => { logout.mutate() },
       },
     ])
+  }
+
+  const handleDeleteAccount = (): void => {
+    Alert.alert(
+      t("Удалить аккаунт?"),
+      t("Аккаунт и все облачные данные будут удалены безвозвратно. Локальные данные гостя останутся на устройстве."),
+      [
+        { text: t("Отмена"), style: 'cancel' },
+        {
+          text: t("Удалить аккаунт"),
+          style: 'destructive',
+          onPress: () => {
+            void deleteAccount.mutateAsync().catch(() => {
+              Alert.alert(
+                t("Не удалось удалить аккаунт"),
+                t("Проверьте подключение к интернету и попробуйте ещё раз."),
+              )
+            })
+          },
+        },
+      ],
+    )
+  }
+
+  const handleOpenPrivacyPolicy = (): void => {
+    const url = language === 'en'
+      ? 'https://www.napominalky.ru/en/privacy.html'
+      : 'https://www.napominalky.ru/privacy.html'
+    void Linking.openURL(url).catch(() => {})
   }
 
   return (
@@ -83,12 +113,22 @@ export default function ProfileScreen(): React.JSX.Element {
               />
             </View>
           ) : (
-            <BaseButton
-              label={t("Выйти")}
-              onPress={handleLogout}
-              variant="secondary"
-              loading={logout.isPending}
-            />
+            <View style={styles.authButtons}>
+              <BaseButton
+                label={t("Выйти")}
+                onPress={handleLogout}
+                variant="secondary"
+                loading={logout.isPending}
+                disabled={deleteAccount.isPending}
+              />
+              <BaseButton
+                label={t("Удалить аккаунт")}
+                onPress={handleDeleteAccount}
+                variant="danger"
+                loading={deleteAccount.isPending}
+                disabled={logout.isPending}
+              />
+            </View>
           )}
         </View>
 
@@ -109,6 +149,14 @@ export default function ProfileScreen(): React.JSX.Element {
               iconColor="#E26A4D"
               label={t("Безопасность")}
               onPress={() => router.push('/settings/security')}
+            />
+            <View style={[styles.separator, { backgroundColor: colors.borderSubtle }]} />
+            <MenuRow
+              icon="document-text-outline"
+              iconBg="#E6EFFA"
+              iconColor="#2563EB"
+              label={t("Политика конфиденциальности")}
+              onPress={handleOpenPrivacyPolicy}
             />
           </View>
         </View>

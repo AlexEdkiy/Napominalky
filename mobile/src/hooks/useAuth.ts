@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { authApi } from '@/api/authApi'
 import { activateDatabase } from '@/db/client'
-import { getAccountDatabase } from '@/db/accountStorage'
+import { getAccountDatabase, purgeAccountDatabase } from '@/db/accountStorage'
 import { resetPullCursor } from '@/services/sync/syncMeta'
 import { syncEngine } from '@/services/sync/syncEngine'
 import { useAuthStore } from '@/stores/authStore'
@@ -49,10 +49,23 @@ export function useAuth() {
       if (previousToken) void authApi.logout(previousToken).catch(() => {})
     },
   })
+  const deleteAccount = useMutation({
+    mutationFn: async (): Promise<void> => {
+      const owner = useAuthStore.getState().accountId ?? useAuthStore.getState().user?.uuid ?? null
+      await syncEngine.stop()
+      await authApi.deleteAccount()
+      await useAuthStore.getState().logout()
+      if (owner) {
+        await purgeAccountDatabase(owner)
+      }
+      await queryClient.cancelQueries()
+      queryClient.clear()
+    },
+  })
   const continueAsGuest = async (): Promise<void> => {
     if (useAuthStore.getState().token) await useAuthStore.getState().logout()
     await syncEngine.stop()
     useAuthStore.getState().setGuestMode(true)
   }
-  return { user, token, isAuthenticated: !!token, guestMode, continueAsGuest, login, register, logout }
+  return { user, token, isAuthenticated: !!token, guestMode, continueAsGuest, login, register, logout, deleteAccount }
 }

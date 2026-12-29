@@ -2,7 +2,15 @@ import { eq, isNotNull } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator'
 import { DATABASE_NAME, legacyDb, openDatabase, type Database } from './client'
 import migrations from './migrations/migrations'
-import { notes, reminders, shoppingLists, syncMeta } from './schema'
+import {
+  notes,
+  reminders,
+  shoppingListItemComments,
+  shoppingListItems,
+  shoppingLists,
+  syncMeta,
+  syncOutbox,
+} from './schema'
 
 export const GUEST_OWNER = 'guest'
 const OWNER_KEY = 'storage_owner_v1'
@@ -57,7 +65,27 @@ export const createAccountStorage = (
     }
     return pending
   }
-  return { getLegacyDatabase, getAccountDatabase }
+  const purgeAccountDatabase = async (owner: string): Promise<void> => {
+    if (!owner || owner === GUEST_OWNER || owner === 'unclaimed') {
+      throw new Error('Нельзя очистить гостевое хранилище')
+    }
+    const target = await getAccountDatabase(owner)
+    target.db.delete(shoppingListItemComments).run()
+    target.db.delete(shoppingListItems).run()
+    target.db.delete(shoppingLists).run()
+    target.db.delete(reminders).run()
+    target.db.delete(notes).run()
+    target.db.delete(syncOutbox).run()
+    target.db.delete(syncMeta).run()
+    opened.delete(owner)
+    const original = await getLegacyDatabase()
+    if (original.owner === owner) {
+      original.db.insert(syncMeta).values({ key: OWNER_KEY, value: 'unclaimed' })
+        .onConflictDoUpdate({ target: syncMeta.key, set: { value: 'unclaimed' } }).run()
+      original.owner = 'unclaimed'
+    }
+  }
+  return { getLegacyDatabase, getAccountDatabase, purgeAccountDatabase }
 }
 
-export const { getLegacyDatabase, getAccountDatabase } = createAccountStorage()
+export const { getLegacyDatabase, getAccountDatabase, purgeAccountDatabase } = createAccountStorage()

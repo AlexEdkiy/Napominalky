@@ -42,8 +42,14 @@ final class AvatarService
      */
     public function delete(User $user): void
     {
-        $path = $user->avatar_path;
+        $this->deleteByPath($user->avatar_path);
+    }
 
+    /**
+     * Удаляет файл аватара по относительному пути (безопасно для вызова после коммита).
+     */
+    public function deleteByPath(?string $path): void
+    {
         if ($path === null || $path === '') {
             return;
         }

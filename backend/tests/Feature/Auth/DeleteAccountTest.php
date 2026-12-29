@@ -14,7 +14,7 @@ it('deletes the account with 204', function (): void {
         ->assertNoContent();
 });
 
-it('soft-deletes the user', function (): void {
+it('permanently deletes the user and data', function (): void {
     $user = User::factory()->create();
     $token = $user->createToken('api')->plainTextToken;
 
@@ -22,7 +22,7 @@ it('soft-deletes the user', function (): void {
         ->deleteJson('/api/v1/account')
         ->assertNoContent();
 
-    $this->assertSoftDeleted('users', ['id' => $user->id]);
+    $this->assertDatabaseMissing('users', ['id' => $user->id]);
 });
 
 it('cascades deletion to the user devices', function (): void {

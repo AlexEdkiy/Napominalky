@@ -439,4 +439,10 @@ export const en: Record<string, string> = {
   'Аккаунт отключён. Обратитесь к администратору.': 'Your account is disabled. Contact the administrator.',
   'Откройте письмо и подтвердите почту по ссылке. Затем вернитесь и войдите в аккаунт.': 'Open the email and verify your address using the link. Then return here and sign in.',
   'Аккаунт создан, но письмо не отправлено. Попробуйте отправить его повторно позже.': 'Your account was created, but the email could not be sent. Try resending it later.',
+  'Удалить аккаунт': 'Delete account',
+  'Удалить аккаунт?': 'Delete account?',
+  'Аккаунт и все облачные данные будут удалены безвозвратно. Локальные данные гостя останутся на устройстве.': 'Your account and all cloud data will be permanently deleted. Local guest data will remain on this device.',
+  'Не удалось удалить аккаунт': 'Could not delete account',
+  'Проверьте подключение к интернету и попробуйте ещё раз.': 'Check your internet connection and try again.',
+  'Политика конфиденциальности': 'Privacy Policy',
 }

@@ -6,7 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from localize import Translator, render_page, render_sitemap, validate_urls
+from localize import CYRILLIC, PAGES, Translator, render_page, render_sitemap, validate_urls
 
 SOURCE = Path(__file__).resolve().parents[1]
 MESSAGES = json.loads((SOURCE / 'locales/en.json').read_text())
@@ -23,7 +23,8 @@ class LocalizationTests(unittest.TestCase):
         html = self.render('en')
         for text in ['<html lang="en">', 'Free your mind for what matters.', '2 of 5 bought',
                      'data-template="{done} of {total} bought"', 'data-close-label="Close menu"',
-                     'content="en_GB"', 'alt="The Napominalky fairy', 'href="/en/data.html"']:
+                     'content="en_GB"', 'alt="The Napominalky fairy', 'href="/en/data.html"',
+                     'href="/en/privacy.html"', 'href="/en/delete-account.html"']:
             self.assertIn(text, html)
         for text in ['Напоминалки', 'куплено', 'Купить', '<!-- LANGUAGE_SWITCH -->', '<!-- LOCALE_LINKS -->']:
             self.assertNotIn(text, html)
@@ -45,8 +46,42 @@ class LocalizationTests(unittest.TestCase):
         html = self.render('en', 'data.html')
         self.assertIn('href="/en/">Napominalky</a>', html)
         self.assertIn('href="/data.html" hreflang="ru"', html)
+        self.assertIn('href="/en/privacy.html"', html)
+        self.assertIn('href="/en/delete-account.html"', html)
         self.assertIn(f'rel="canonical" href="{RU}en/data.html"', html)
         self.assertIn('Your account and sync', html)
+        self.assertIsNone(CYRILLIC.search(html))
+
+    def test_privacy_and_delete_account_pages_render_in_ru_and_en(self):
+        for page, ru_heading, en_heading, cross_link in [
+            ('privacy.html', 'Политика конфиденциальности', 'Privacy Policy', 'delete-account.html'),
+            ('delete-account.html', 'Удаление аккаунта и данных', 'Account and data deletion', 'privacy.html'),
+        ]:
+            with self.subTest(page=page):
+                ru_html = self.render('ru', page)
+                self.assertIn('<html lang="ru">', ru_html)
+                self.assertIn(f'<h1>{ru_heading}</h1>', ru_html)
+                self.assertIn(f'rel="canonical" href="{RU}{page}"', ru_html)
+                self.assertIn(f'hreflang="en" href="{RU}en/{page}"', ru_html)
+                self.assertIn(f'hreflang="x-default" href="{RU}{page}"', ru_html)
+                self.assertIn(f'href="/en/{page}" hreflang="en"', ru_html)
+                self.assertIn(f'href="/{cross_link}"', ru_html)
+                self.assertIn('href="mailto:support@napominalky.ru"', ru_html)
+                self.assertNotIn('<!-- LOCALE_LINKS -->', ru_html)
+                self.assertNotIn('<!-- LANGUAGE_SWITCH -->', ru_html)
+
+                en_html = self.render('en', page)
+                self.assertIn('<html lang="en">', en_html)
+                self.assertIn(f'<h1>{en_heading}</h1>', en_html)
+                self.assertIn('href="/en/">Napominalky</a>', en_html)
+                self.assertIn(f'rel="canonical" href="{RU}en/{page}"', en_html)
+                self.assertIn(f'hreflang="ru" href="{RU}{page}"', en_html)
+                self.assertIn(f'href="/{page}" hreflang="ru"', en_html)
+                self.assertIn(f'href="/en/{cross_link}"', en_html)
+                self.assertIn('href="mailto:support@napominalky.ru"', en_html)
+                self.assertNotIn('<!-- LOCALE_LINKS -->', en_html)
+                self.assertNotIn('<!-- LANGUAGE_SWITCH -->', en_html)
+                self.assertIsNone(CYRILLIC.search(en_html))
 
     def test_standalone_english_has_no_ru_canonical_or_en_path(self):
         html = self.render('en', mode='english')
@@ -54,16 +89,25 @@ class LocalizationTests(unittest.TestCase):
         self.assertIn('property="og:image" content="https://example.com/assets/fairy.png"', html)
         self.assertIn('href="https://www.napominalky.ru/" hreflang="ru"', html)
         self.assertIn('href="/data.html"', html)
+        self.assertIn('href="/privacy.html"', html)
+        self.assertIn('href="/delete-account.html"', html)
         self.assertNotIn('/en/', html)
-        self.assertIn('href="https://www.napominalky.ru/data.html" hreflang="ru"',
-                      self.render('en', 'data.html', 'english'))
+        for page in ('data.html', 'privacy.html', 'delete-account.html'):
+            page_html = self.render('en', page, 'english')
+            self.assertIn(f'rel="canonical" href="https://example.com/{page}"', page_html)
+            self.assertIn(f'href="https://www.napominalky.ru/{page}" hreflang="ru"', page_html)
+            self.assertNotIn('/en/', page_html)
+            self.assertIsNone(CYRILLIC.search(page_html))
 
     def test_sitemap_lists_only_pages_served_on_this_domain(self):
         ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9', 'x': 'http://www.w3.org/1999/xhtml'}
+        ru_pages = [RU + ('' if p == 'index.html' else p) for p in PAGES]
+        en_sub_pages = [RU + 'en/' + ('' if p == 'index.html' else p) for p in PAGES]
+        en_dom_pages = ['https://example.com/' + ('' if p == 'index.html' else p) for p in PAGES]
         for mode, languages, en, expected in [
-            ('bilingual', ['ru', 'en'], RU + 'en/', [RU, RU + 'data.html', RU + 'en/', RU + 'en/data.html']),
-            ('english', ['en'], 'https://example.com/', ['https://example.com/', 'https://example.com/data.html']),
-            ('russian', ['ru'], 'https://example.com/', [RU, RU + 'data.html'])
+            ('bilingual', ['ru', 'en'], RU + 'en/', ru_pages + en_sub_pages),
+            ('english', ['en'], 'https://example.com/', en_dom_pages),
+            ('russian', ['ru'], 'https://example.com/', ru_pages)
         ]:
             xml = render_sitemap(languages, validate_urls(mode, RU, en), 'ru')
             root = ET.fromstring(xml)

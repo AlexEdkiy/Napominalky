@@ -12,10 +12,11 @@ jest.mock('@/db/accountStorage', () => ({
   ...jest.requireActual('@/db/accountStorage'),
   getAccountDatabase: (owner: string) => mockStorage.manager.getAccountDatabase(owner),
   getLegacyDatabase: () => mockStorage.manager.getLegacyDatabase(),
+  purgeAccountDatabase: (owner: string) => mockStorage.manager.purgeAccountDatabase(owner),
 }))
 jest.mock('@/services/netStatus', () => ({ getIsOnline: jest.fn(async () => true), useNetStatus: () => ({ isOnline: true }) }))
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }))
-jest.mock('@/api/authApi', () => ({ authApi: { login: jest.fn(), register: jest.fn(), logout: jest.fn() } }))
+jest.mock('@/api/authApi', () => ({ authApi: { login: jest.fn(), register: jest.fn(), logout: jest.fn(), deleteAccount: jest.fn() } }))
 jest.mock('@/api/syncApi', () => ({ syncApi: { pushChanges: jest.fn(), getChanges: jest.fn() } }))
 
 import { createElement, type ReactNode } from 'react'
@@ -78,6 +79,7 @@ beforeEach(async () => {
     guestMode: false, isSwitching: false, sessionExpired: false, syncEnabled: true, isHydrated: true })
   useSettingsStore.setState({ syncEnabled: true, notificationsEnabled: false, isHydrated: true })
   ;(authApi.logout as jest.Mock).mockResolvedValue(undefined)
+  ;(authApi.deleteAccount as jest.Mock).mockResolvedValue(undefined)
   ;(syncApi.getChanges as jest.Mock).mockResolvedValue({ data: { notes: [], reminders: [], shopping_lists: [], shopping_list_items: [] }, meta: { cursor: 0, has_more: false } })
   push.mockReset().mockResolvedValue({ applied: [], conflicts: [], cursor: 0 })
   queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: Infinity }, queries: { gcTime: Infinity } } })
@@ -214,4 +216,60 @@ it('restarts automatic sync after a fresh login to the same account', async () =
     await hook.result.current.auth.login.mutateAsync({ email: 'alice@example.com', password: 'fixture' })
   })
   await waitFor(() => expect(syncApi.getChanges).toHaveBeenCalledTimes(2))
+})
+
+it('deleteAccount removes remote account, clears session and preserves guest database intact', async () => {
+  useAuthStore.setState({ token: null, accountId: null, user: null, guestMode: true })
+  const hook = await mount()
+  await waitFor(() => expect(hook.result.current?.auth.guestMode).toBe(true))
+  const guest = hook.result.current.db
+  const guestNote = await new NotesRepository(guest).createNote({ title: 'Guest note stays safe' })
+
+  await login(hook, 'alice')
+  const accountDb = mockDb
+  await notesRepo.createNote({ title: 'Alice cloud note' })
+
+  await act(async () => {
+    await hook.result.current.auth.deleteAccount.mutateAsync()
+  })
+
+  expect(authApi.deleteAccount).toHaveBeenCalledTimes(1)
+  expect(useAuthStore.getState().token).toBeNull()
+  expect(useAuthStore.getState().user).toBeNull()
+  expect(useAuthStore.getState().accountId).toBeNull()
+  expect(useAuthStore.getState().navigationTarget).toBe('login')
+  expect(accountDb.select().from(notes).all()).toEqual([])
+  expect(queue(accountDb)).toEqual([])
+  await waitFor(() => expect(mockDb).toBe(guest))
+  expect(mockDb).not.toBe(accountDb)
+
+  await act(async () => { await hook.result.current.auth.continueAsGuest() })
+  await waitFor(() => expect(hook.result.current.auth.guestMode).toBe(true))
+  expect(await notesRepo.getNoteByUuid(guestNote.uuid)).toMatchObject({ title: 'Guest note stays safe' })
+  expect(mockDb.select().from(notes).all().map((row) => row.title)).toEqual(['Guest note stays safe'])
+})
+
+it('deleteAccount preserves local session and account data when the server request fails', async () => {
+  const account = mockDb
+  await notesRepo.createNote({ title: 'Alice note kept on error' })
+  ;(authApi.deleteAccount as jest.Mock).mockRejectedValueOnce(new Error('Network error'))
+  const hook = await mount()
+  await waitFor(() => expect(hook.result.current?.db).toBe(account))
+
+  let caught: unknown = null
+  await act(async () => {
+    try {
+      await hook.result.current.auth.deleteAccount.mutateAsync()
+    } catch (error) {
+      caught = error
+    }
+  })
+  expect(caught).toBeInstanceOf(Error)
+  expect((caught as Error).message).toBe('Network error')
+
+  expect(authApi.deleteAccount).toHaveBeenCalledTimes(1)
+  expect(useAuthStore.getState().token).toBe('token-alice')
+  expect(useAuthStore.getState().user?.uuid).toBe('alice')
+  expect(mockDb).toBe(account)
+  expect(mockDb.select().from(notes).all().map((row) => row.title)).toEqual(['Alice note kept on error'])
 })
