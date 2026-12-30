@@ -7,6 +7,7 @@ namespace App\Actions\User;
 use App\Models\User;
 use App\Services\AvatarService;
 use App\Services\Sync\SyncWriteGuard;
+use Illuminate\Support\Facades\DB;
 
 final class DeleteAccountAction
 {
@@ -16,12 +17,16 @@ final class DeleteAccountAction
 
     public function __invoke(User $user): void
     {
-        $this->avatars->delete($user);
+        $avatarPath = $user->avatar_path;
 
-        app(SyncWriteGuard::class)->write($user->id, function () use ($user): void {
+        app(SyncWriteGuard::class)->write($user->id, function () use ($user, $avatarPath): void {
             $user->tokens()->delete();
             $user->devices()->delete();
-            $user->delete();
+            $user->forceDelete();
+
+            DB::afterCommit(function () use ($avatarPath): void {
+                $this->avatars->deleteByPath($avatarPath);
+            });
         });
     }
 }
