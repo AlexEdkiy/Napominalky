@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 CYRILLIC = re.compile(r'[А-Яа-яЁё]')
 ATTRIBUTE = re.compile(r'''([\w:-]+)(\s*=\s*)(["'])(.*?)\3''', re.DOTALL)
 SOURCE_URL = 'https://www.napominalky.ru/'
+PAGES = ('index.html', 'data.html', 'privacy.html', 'delete-account.html')
 
 
 class Translator(HTMLParser):
@@ -108,7 +109,9 @@ def render_page(source, locale, messages, urls, page, default, android_filename)
     for attribute in ['href', 'content']:
         html = html.replace(f'{attribute}="{page_url(SOURCE_URL, page)}"',
                             f'{attribute}="{escape(page_url(base, page), quote=True)}"')
-    html = html.replace('href="/data.html"', f'href="{urlsplit(base).path}data.html"')
+    for target_page in PAGES:
+        if target_page != 'index.html':
+            html = html.replace(f'href="/{target_page}"', f'href="{urlsplit(base).path}{target_page}"')
     html = html.replace('href="/"', f'href="{urlsplit(base).path}"')
     html = html.replace('{{ANDROID_APK}}', escape(android_filename, quote=True))
     html = html.replace('<!-- LOCALE_LINKS -->', alternate_links(urls, page, default))
@@ -118,7 +121,7 @@ def render_page(source, locale, messages, urls, page, default, android_filename)
 def render_sitemap(locales, urls, default):
     entries = []
     for locale in locales:
-        for page in ['index.html', 'data.html']:
+        for page in PAGES:
             alternates = ''.join(
                 f'<xhtml:link rel="alternate" hreflang="{lang}" href="{escape(page_url(url, page), quote=True)}"/>'
                 for lang, url in {**urls, 'x-default': urls[default]}.items())

@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-from localize import render_page, render_sitemap, validate_urls
+from localize import PAGES, render_page, render_sitemap, validate_urls
 
 
 def build(output, apk, mode='bilingual', ru_url='https://www.napominalky.ru/', en_url=None):
@@ -20,7 +20,7 @@ def build(output, apk, mode='bilingual', ru_url='https://www.napominalky.ru/', e
     pages = {
         (locale, page): render_page((source / 'site' / page).read_text(), locale, messages,
                                     urls, page, default, release['filename'])
-        for locale in locales for page in ['index.html', 'data.html']
+        for locale in locales for page in PAGES
     }
     if apk.stat().st_size != release['size']:
         raise ValueError('APK size differs from the verified Android release')
